@@ -6,6 +6,8 @@
 > with one column per zone: low-resolution separation of galactose and mannose on an anion-exchange resin.*
 > Manuscript for the Journal of Chromatography A.
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25747439.svg)](https://doi.org/10.5281/zenodo.25747439)
+
 ![Graphical abstract](output/figures/graphical_abstract.png)
 
 Galactose and mannose (selectivity about 1.03) were separated on a laboratory simulated moving bed (SMB) unit with four
@@ -135,8 +137,9 @@ configuration, HPLC injections other than those listed in `data/hplc/chromatogra
 
 ## Citation
 
-Please cite the paper (reference and DOI to follow) and this repository; GitHub shows the citation of the repository from
-`CITATION.cff`, and the archived release has a DOI at Zenodo.
+Please cite the paper (reference and DOI to follow) and this repository, archived at Zenodo:
+[10.5281/zenodo.25747439](https://doi.org/10.5281/zenodo.25747439). GitHub shows the citation of the repository from
+`CITATION.cff`.
 
 ## Licence
 

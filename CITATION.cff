@@ -1,6 +1,7 @@
 cff-version: 1.2.0
 message: "If you use these data or this code, please cite the paper and this repository."
-type: software
+type: dataset
+doi: "10.5281/zenodo.25747439"
 title: "Data and code for: Partial feed raises the extract purity of a simulated moving bed with one column per zone: low-resolution separation of galactose and mannose on an anion-exchange resin"
 abstract: >-
   Curated measurements of a simulated moving bed (SMB) campaign on a four-column laboratory unit with one column per zone

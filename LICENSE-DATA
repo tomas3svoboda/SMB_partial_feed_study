@@ -1,0 +1,13 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+Copyright (c) 2026 Tomáš Svoboda, Christof Hamel, Svatopluk Henke, Simona Gillarová, Marcela Sluková
+
+The data, parameter estimates and outputs of this repository (the folders data/, estimates/ and output/) are licensed
+under the Creative Commons Attribution 4.0 International licence. You may share and adapt them for any purpose, provided
+that you give appropriate credit: cite the paper and this repository (see CITATION.cff), indicate whether changes were
+made, and link to the licence.
+
+Summary:     https://creativecommons.org/licenses/by/4.0/
+Legal code:  https://creativecommons.org/licenses/by/4.0/legalcode
+
+The code (run_all.py and the folder code/) is licensed under the MIT licence, see LICENSE.

@@ -1,0 +1,6 @@
+model,estimated,isotherm,data,description
+A,before the campaign,competitive Langmuir,two SMB runs of the earlier campaign,model of the earlier campaign; offset: correction of the extract purity by the first extract sample of the campaign (15 Dec)
+B,2026-12-16T12:44,competitive Langmuir,extract RI of 8 periods of phase 2,model A with the volume of the zone IV return line estimated; offset as for model A
+C,2026-12-16T16:47,competitive Langmuir (fixed / re-estimated),RI and HPLC of phases 1-2,first estimation on the campaign data; volumes of the column fittings added; range: isotherm fixed / re-estimated
+D,2026-12-16T18:34,competitive Langmuir (fixed / re-estimated),RI and HPLC of phases 1-3,re-estimation; range: isotherm fixed / re-estimated
+E,2026-12-17T10:27,competitive Langmuir (fixed / re-estimated),RI and HPLC of phases 1-4 and extract RI of the first cycles of phase 6,re-estimation; range: isotherm fixed / re-estimated; offset: mean deviation of the preceding samples (1-2 points)

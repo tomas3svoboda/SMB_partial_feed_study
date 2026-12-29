@@ -1,0 +1,13 @@
+sample,phase,feed,QII,recorded,model,pred_lo,pred_hi,offs_lo,offs_hi,early_model,early_lo,early_hi,note
+Ext_3,1,constant,1.930,2026-12-15T19:12,A,68.4,68.4,66.5,66.5,,,,
+Ext4,2,constant,1.430,2026-12-16T09:18,A,,,71.7,71.7,,,,overnight; includes the transition after the change at 20:17
+Ext5,2,constant,1.430,2026-12-16T13:16,B,,,65.7,66.4,,,,zone IV loop open
+Ext_6,3,constant,1.52,2026-12-16T16:47,C,60.8,61.6,,,B,73.2,73.5,earlier prediction with offset (16 Dec 14:14)
+Ext_7,4,constant,1.69,2026-12-16T18:34,D,64.8,66.7,,,,,,
+Ext_9,6,partial,1.850,2026-12-17T10:27,E,65.7,65.7,,,D,70.9,75.1,earlier prediction (17 Dec 09:31) by the model estimated on constant-feed data only
+Ext_10,7,partial,1.930,2026-12-17T12:50,E,70.9,71.4,,,,,,
+Ext_11,8,constant,1.930,2026-12-17T16:38,E,67.5,68.4,69.0,70.0,,,,
+Ext_12,9,partial,1.930,2026-12-17T19:54,E,72.0,72.6,74.0,75.0,,,,
+Ext_13,11,partial,1.930,2026-12-18T09:55,E,73.4,73.5,75.0,75.0,,,,
+Ext_14,12,partial,1.970,2026-12-17T21:23,E,75.2,76.5,76.0,78.0,,,,
+Ext_15,13,constant,1.970,2026-12-17T21:23,E,66.6,68.0,68.0,70.0,,,,

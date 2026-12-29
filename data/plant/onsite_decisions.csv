@@ -1,0 +1,7 @@
+recorded,model,decision,case,pur_lo,pur_hi,rec_lo,rec_hi,note
+2026-12-16T20:10,D,feed mode for the next phase (search over operating strategies),constant feed 0.20 mL/min,66.8,69.6,20,25,highest purity at >= 20 % recovery; QI+QII+QIII <= 6.5 mL/min
+2026-12-16T20:10,D,feed mode for the next phase (search over operating strategies),feed in the first half of the period (mean 0.20 mL/min),71.1,75.3,20,25,zone II flow constant within the period; zone I step and zone IV changes without effect
+2026-12-17T10:27,E,zone II flow rate after phase 6 (scan of QII),QII 1.930 mL/min partial feed,73.6,73.6,16,16,1.89: 69.4 % / 28 %; 1.91: 71.6 % / 21 %; 1.96: 76.0 % / 9 % (isotherm re-estimated)
+2026-12-17T20:55,E,last pair of runs (constant feed at a higher QII),constant feed QII 1.930 mL/min,67.3,68.2,17.0,19.4,after 24 periods
+2026-12-17T20:55,E,last pair of runs (constant feed at a higher QII),constant feed QII 1.970 mL/min,66.9,68.1,11.0,12.4,after 24 periods; expected: no higher purity at about one third less recovery
+2026-12-17T20:55,E,last pair of runs (constant feed at a higher QII),partial feed QII 1.970 mL/min,75.2,76.7,7.0,8.5,after 24 periods

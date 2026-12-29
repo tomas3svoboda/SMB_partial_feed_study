@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use these data or this code, please cite the paper and this repository."
+type: software
+title: "Data and code for: Partial feed raises the extract purity of a simulated moving bed with one column per zone: low-resolution separation of galactose and mannose on an anion-exchange resin"
+abstract: >-
+  Curated measurements of a simulated moving bed (SMB) campaign on a four-column laboratory unit with one column per zone
+  (galactose/mannose on a strong-base anion exchanger, constant and partial feed), the parameter estimates of a model of the
+  unit estimated on the plant data, and the Python code that reproduces every model number, table and figure of the paper
+  and its Supplementary Material.
+authors:
+  - family-names: Svoboda
+    given-names: Tomáš
+    affiliation: "University of Chemistry and Technology Prague, Department of Carbohydrates and Cereals"
+  - family-names: Hamel
+    given-names: Christof
+    affiliation: "Otto von Guericke University Magdeburg, Institute of Process Engineering"
+  - family-names: Henke
+    given-names: Svatopluk
+    affiliation: "University of Chemistry and Technology Prague, Department of Carbohydrates and Cereals"
+  - family-names: Gillarová
+    given-names: Simona
+    affiliation: "University of Chemistry and Technology Prague, Department of Carbohydrates and Cereals"
+  - family-names: Sluková
+    given-names: Marcela
+    affiliation: "University of Chemistry and Technology Prague, Department of Carbohydrates and Cereals"
+repository-code: "https://github.com/tomas3svoboda/SMB_partial_feed_study"
+version: "1.0.0"
+date-released: "2026-12-28"
+license:
+  - MIT
+  - CC-BY-4.0
+keywords:
+  - simulated moving bed
+  - partial feed
+  - galactose
+  - mannose
+  - equilibrium dispersive model
+  - extra-column volume
+  - parameter estimation

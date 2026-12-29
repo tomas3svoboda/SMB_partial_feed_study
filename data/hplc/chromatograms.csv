@@ -1,0 +1,33 @@
+key,file,role,points
+tmpl_Gal_1gL_15Dec,"20261215_SugarSep-K I_0,4mLmin85°C_RI35°C_Galactose_1g_L.dat","template (galactose 1 g/L, 15 Dec)",10501
+tmpl_Man_1gL_15Dec,"20261215_SugarSep-K I_0,4mLmin85°C_RI35°C_Mannose_1g_L.dat","template (mannose 1 g/L, 15 Dec)",10501
+mix_1Man_0p1Gal_rep1,"20261215_SugarSep-K I_0,4mLmin85°C_RI35°C_1Man_0,1Gal-Rep1.dat","weighed mixture 1 g/L Man + 0.1 g/L Gal (15 Dec), injection 1",10501
+mix_1Man_0p1Gal_rep2,"20261215_SugarSep-K I_0,4mLmin85°C_RI35°C_1Man_0,1Gal-Rep2.dat","weighed mixture, injection 2",10501
+20261217_Mix75,20261217_SMB_Mix75.dat,campaign injection,10501
+20261217_Gal_1g,20261217_SMB_Gal_1g.dat,campaign injection,10501
+20261217_Man_1g,20261217_SMB_Man_1g.dat,campaign injection,10501
+20261218_Feed_1to1,20261218_SMB_Feed_1to1.dat,campaign injection,10501
+20261218_Feed_1to5,20261218_SMB_Feed_1to5.dat,campaign injection,10501
+20261218_Feed_1to10,20261218_SMB_Feed_1to10.dat,campaign injection,10501
+20261218_Feed_1to10_rep1,20261218_SMB_Feed_1to10_rep1.dat,campaign injection,10501
+20261218_Ext_14,20261218_SMB_Ext_14.dat,campaign injection,10501
+20261218_Ext_14_rep1,20261218_SMB_Ext_14_rep1.dat,campaign injection,10501
+20261218_Raf_10,20261218_SMB_Raf_10.dat,campaign injection,10501
+20261217_Ext_9,20261217_SMB_Ext_9.dat,campaign injection,10501
+20261217_Ext_9_rep1,20261217_SMB_Ext_9_rep1.dat,campaign injection,10501
+20261217_Ext_10,20261217_SMB_Ext_10.dat,campaign injection,10501
+20261217_Ext_10_rep1,20261217_SMB_Ext_10_rep1.dat,campaign injection,10501
+20261217_Ext_11,20261217_SMB_Ext_11.dat,campaign injection,10501
+20261217_Ext_11_rep1,20261217_SMB_Ext_11_rep1.dat,campaign injection,10501
+20261218_Ext_15,20261218_SMB_Ext_15.dat,campaign injection,10501
+20261218_Ext_15_rep1,20261218_SMB_Ext_15_rep1.dat,campaign injection,10501
+20261217_Raf_5,20261217_SMB_Raf_5.dat,campaign injection,10501
+20261217_Raf_5_rep1,20261217_SMB_Raf_5_rep1.dat,campaign injection,10501
+20261217_Raf_6,20261217_SMB_Raf_6.dat,campaign injection,10501
+20261217_Raf_6_rep1,20261217_SMB_Raf_6_rep1.dat,campaign injection,10501
+20261217_Raf_7,20261217_SMB_Raf_7.dat,campaign injection,10501
+20261217_Raf_7_rep1,20261217_SMB_Raf_7_rep1.dat,campaign injection,10501
+20261218_Raf_9,20261218_SMB_Raf_9.dat,campaign injection,10501
+20261218_Raf_9_rep1,20261218_SMB_Raf_9_rep1.dat,campaign injection,10501
+20261218_Raf_11,20261218_SMB_Raf_11.dat,campaign injection,10501
+20261218_Raf_11_rep1,20261218_SMB_Raf_11_rep1.dat,campaign injection,10501

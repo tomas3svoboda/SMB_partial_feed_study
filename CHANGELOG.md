@@ -2,7 +2,8 @@
 
 ## 1.0.0
 
-First public release, accompanying the manuscript submitted to the Journal of Chromatography A.
+First public release, accompanying the manuscript submitted to the Journal of Chromatography A. Archived at Zenodo:
+[10.5281/zenodo.25749846](https://doi.org/10.5281/zenodo.25749846).
 
 - Curated data of the campaign of December 2026 (operating history, RI at 1 Hz, HPLC, chromatograms, predictions written on
   site) and of the earlier campaign on the same unit (2025).

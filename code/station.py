@@ -3,7 +3,7 @@ Steady state = 88 periods from clean columns, mean of the last cycle (4 periods)
 Q_IV as operated; the zone II flow is scanned (set values, real = set x 1.868 / 1.85). Feed modes: constant, partial (all feed in the
 first half of the period, as operated), quarter (first quarter), late (second half).
   B       purity-recovery: station, constant / partial / quarter;  single: one column in batch, late cut
-  C       four equal columns (mean volume);  C2  uneven dispersion (Bo per column from the 2025 pulses, same mean plate height)
+  C       four equal columns (mean porosity; v1.0.0 sets: mean volume);  C2  uneven dispersion (Bo per column from the 2025 pulses, same mean plate height)
   E       selectivity (mannose affinity x 1.05 / 1.10 / 1.25) and plates (Bo x 0.5 / 2 / 4)
   D       ideal units with 4 / 6 / 8 columns (no extra-column volume);  eqads: 6 and 8 columns with the adsorbent of 4
           (ideal units: NCYC_N cycles from clean columns; purity after NCYC_CHK cycles kept as the convergence check)
@@ -13,8 +13,10 @@ first half of the period, as operated), quarter (first quarter), late (second ha
           their fittings (feed per adsorbent and time as in the SMB)
   reopt   3 x 3 grid of Q_I and Q_IV with a Q_E scan: station / no extra-column volume / mannose affinity x 1.05
   xpar    cost of the extra-column volume and the batch column for an alternative estimate (argument: parameter set)
+  B, C, C2, E, D, single, V0 with a set argument: the same for that parameter set (-> results/paper_sims_<case>_<set>.json)
   xbatch  the four columns in series with their fittings in batch for the paper model and every alternative estimate of xpar
   scale   all flow rates x 0.8 and x 1.25 with t* divided by the same factor (same volumes per period): purity and recovery unchanged?
+  km      local equilibrium: rate constant of the linear driving force x 10 and x 100 (the kernel reaches q = q* through a fast LDF)
 python station.py <case> [set]   -> results/paper_sims_<case>.json | results/review_<case>.json"""
 import os, sys, copy, time
 from functools import partial
@@ -39,9 +41,10 @@ def bo_colf():
 
 def steady(a, d=None, cf=CF, nx=Mo.NX, vardt=Mo.VARDT):
     """a = (zone II set, feed mode, overrides {d: parameter changes, Vs: column volumes, bo_col: Bo factor per model column,
-    s: all flow rates x s and t* / s})"""
-    z2, prof, ov = a; d = dict(params() if d is None else d, **ov.get("d", {})); k = d["fIV2"] / 1.048; q2 = z2 * 1.868 / 1.85 * d["fII"]
-    p = Mo.physical(d, BASE, ov.get("Vs") or REAL); s = float(ov.get("s", 1.0))
+    s: all flow rates x s and t* / s, nx: grid nodes per column})"""
+    z2, prof, ov = a; nx = int(ov.get("nx", nx)); d = dict(params() if d is None else d, **ov.get("d", {})); k = d["fIV2"] / 1.048; q2 = z2 * 1.868 / 1.85 * d["fII"]
+    p = Mo.physical(d, BASE, ov.get("Vs") or REAL, eps=ov.get("eps")); s = float(ov.get("s", 1.0))
+    if "km" in ov: p["kmG"] = p["kmM"] = float(ov["km"])     # rate constant of the LDF (check of local equilibrium)
     out = Mo.simulate(p, [("closed", q2 * s, 1.350 * k * s, (QI - q2) * s, PROF[prof] * QF * s, TP / s)] * NPER, cf, {n: d[n] for n in Mo.ECV},
                       None, vardt, nx=nx, bo_fac=ov.get("bo_col"))[0]
     m = Mo.avg(out, NPER - 4, 0, 4 * TP / s - .02); QE = QI - q2
@@ -50,7 +53,9 @@ def steady(a, d=None, cf=CF, nx=Mo.NX, vardt=Mo.VARDT):
 
 def mean_column(d):
     """one column of the mean fitted volume (model column 0), isotherm and Bo of the estimate"""
-    p = dict(BASE, Vs=[np.mean([v * d[f"c{i}"] for i, v in enumerate(REAL)])] * 4); p["BoG"] *= d["BoG"]; p["BoM"] *= d["BoM"]
+    if "e0" in d: p = dict(BASE, Vs=[1.0] * 4, L=Mo.L_COL, epsk=[Mo.EPS] * 4)                   # porosity per column: mean column = EPS
+    else: p = dict(BASE, Vs=[np.mean([v * d[f"c{i}"] for i, v in enumerate(REAL)])] * 4, L=Mo.L_COL_V1)
+    p["BoG"] *= d["BoG"]; p["BoM"] *= d["BoM"]
     for k in ("aG", "aM", "sG", "sM", "qsat"): p[k] *= d[k]
     if d.get("Bo_qref") is not None: p["Bo_qref"] = float(d["Bo_qref"])
     return Mo.columns(p)[0]
@@ -201,29 +206,32 @@ def reopt_one(a, d=None):
 
 
 # ------------------------------------------------------------------------------------------------ cases
-def paper_case(name):
-    d = params()
+def paper_case(name, xset=None):
+    d = params() if xset is None else params(xset, xpar=True)
     if name == "single": return single_column(d)
     if name == "D":
-        R = pool(steady_n, [(q, pr, cfg) for cfg in CFG for pr in ("constant", "pulsed") for q in Z2N]); return dict(params=d, rows=R, conv=conv(R), ncyc=NCYC_N, nchk=NCYC_CHK)
-    vs_eq = [float(np.mean([v * d[f"c{i}"] for i, v in enumerate(REAL)]) / d[f"c{i}"]) for i in range(4)]   # equal effective volumes
+        R = pool(partial(steady_n, d=d), [(q, pr, cfg) for cfg in CFG for pr in ("constant", "pulsed") for q in Z2N]); return dict(params=d, rows=R, conv=conv(R), ncyc=NCYC_N, nchk=NCYC_CHK)
+    if "e0" in d: eq_ = {"eps": [Mo.EPS] * 4}                                                  # four equal columns: mean porosity
+    else: eq_ = {"Vs": [float(np.mean([v * d[f"c{i}"] for i, v in enumerate(REAL)]) / d[f"c{i}"]) for i in range(4)]}   # equal effective volumes
     if name == "B": L = [(z, pr, {}) for pr in ("constant", "pulsed", "quarter") for z in Z2]
-    if name == "C": L = [(z, pr, {"Vs": vs_eq}) for pr in ("constant", "pulsed") for z in Z2]
+    if name == "C": L = [(z, pr, dict(eq_)) for pr in ("constant", "pulsed") for z in Z2]
     if name == "C2": L = [(z, pr, {"bo_col": bo_colf().tolist(), "tag": "uneven Bo"}) for pr in ("constant", "pulsed") for z in Z2]
     if name == "E":
         L = []
         for s in (1.0, 1.05, 1.10, 1.25):                       # mannose affinity x s
             zz = np.round(np.arange(1.78, 2.161, .02), 3) if s == 1.10 else Z2      # x1.10, constant feed: recovery reaches 10 % only above 2.06
             L += [(z, pr, {"d": {"aM": d["aM"] * s}, "tag": f"sel x{s}"}) for pr in ("constant", "pulsed") for z in zz]
+        hi = {"nx": 750} if xset else {}                        # other sets: Bo x2 / x4 on N_x 750 (paper model: case grid, plant.py fig_data)
         for f in (.5, 2., 4.):                                  # plates x f (both Bo)
-            L += [(z, pr, {"d": {"BoG": d["BoG"] * f, "BoM": d["BoM"] * f}, "tag": f"Bo x{f}"}) for pr in ("constant", "pulsed") for z in Z2]
+            L += [(z, pr, {"d": {"BoG": d["BoG"] * f, "BoM": d["BoM"] * f}, "tag": f"Bo x{f}", **(hi if f > 1 else {})}) for pr in ("constant", "pulsed") for z in Z2]
+        if xset: L += [(z, pr, {"tag": "station nx750", **hi}) for pr in ("constant", "pulsed") for z in Z2]
     if name == "V0":
         V = {"station": {}, "no V2/V4": {"fV2": 1e-3, "fV4": 1e-3}, "no V2/V4/VD": {"fV2": 1e-3, "fV4": 1e-3, "VDO": 0., "VDN": 0.}, "none": NO_ECV}
         Zr = [round(x, 3) for x in np.arange(1.50, 2.06 + 1e-9, .04)]
         L = [(t, z, p_) for t in V for p_ in ("constant", "pulsed") for z in Zr]
-        R = pool(steady, [(z, p_, {"d": V[t]}) for t, z, p_ in L])
+        R = pool(partial(steady, d=d), [(z, p_, {"d": V[t]}) for t, z, p_ in L])
         return [dict(r, tag=t, z2=z, prof=p_) for r, (t, z, p_) in zip(R, L)]
-    R = pool(steady, L)
+    R = pool(partial(steady, d=d), L)
     for r, (z, pr, ov) in zip(R, L): r["tag"] = ov.get("tag", "uneven" if name != "C" else "equal")
     return dict(params=d, rows=R)
 
@@ -287,6 +295,13 @@ def review_case(name, xset=None):
                     drec=r["rec"] - base[(r["z2"], r["prof"])]["rec"]) for r in R if r["s"] != 1.0]
         at10 = {f"{s_} | {pr}": at_rec([r for r in R if r["s"] == s_ and r["prof"] == pr], 10) for s_ in S_ for pr in ("constant", "pulsed")}
         return dict(rows=R, dev=dev, dpur_max=max(abs(x["dpur"]) for x in dev), drec_max=max(abs(x["drec"]) for x in dev), s=S_, at10=at10)
+    if name == "km":                                            # local equilibrium: LDF rate constant x 10 and x 100
+        K_ = (1e3, 1e4, 1e5); L = [(z, pr, {"km": k_}) for k_ in K_ for pr in ("constant", "pulsed") for z in Z2]; R = pool(steady, L)
+        for r, (z, pr, o) in zip(R, L): r["km"] = o["km"]
+        at = {f"{k_:g} | {pr} | {R0}": at_rec([r for r in R if r["km"] == k_ and r["prof"] == pr], R0)
+              for k_ in K_ for pr in ("constant", "pulsed") for R0 in (5, 10, 20)}
+        dmax = max(abs(at[f"{k_:g} | {pr} | {R0}"] - at[f"1000 | {pr} | {R0}"]) for k_ in K_[1:] for pr in ("constant", "pulsed") for R0 in (5, 10, 20))
+        return dict(rows=R, km=K_, at=at, dpur_max=dmax)
     if name == "xbatch":                                        # four columns in series with their fittings for every parameter set of xpar
         R = pool(_xb, [(s, q) for s in XB_SETS for q in (1.25, QI)], nw=6); return dict(rows=R)
     if name == "xpar":                                          # alternative estimate: station and no-ECV purity at 10 % recovery, batch column
@@ -301,7 +316,7 @@ def review_case(name, xset=None):
     raise ValueError(name)
 
 
-XB_SETS = ("paper", "langmuir", "langmuir_const", "validation", "vatt_0p5", "vatt_2p0")
+XB_SETS = ("paper", "langmuir", "langmuir_const", "validation", "vatt_0p5", "vatt_2p0", "free")
 def _xb(a):
     """four columns in series with their fittings for a parameter set (as used by xpar), at the flow rate Q"""
     s, q = a; d = params() if s == "paper" else params(s, xpar=True); r = batch_one(("series4_fittings", q), d)
@@ -315,7 +330,7 @@ def eqads_one(a):
 
 if __name__ == "__main__":
     w = sys.argv[1]; t0 = time.time()
-    if w in ("B", "C", "C2", "E", "D", "single", "V0"): wj(f"paper_sims_{w}", paper_case(w))
+    if w in ("B", "C", "C2", "E", "D", "single", "V0"): wj(f"paper_sims_{w}" + (f"_{sys.argv[2]}" if len(sys.argv) > 2 else ""), paper_case(w, *sys.argv[2:3]))
     else:
         res = review_case(w, *sys.argv[2:3]); res["elapsed_min"] = (time.time() - t0) / 60
         wj(f"review_{w}" + (f"_{sys.argv[2]}" if w == "xpar" else ""), res)

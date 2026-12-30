@@ -1,5 +1,5 @@
 """Reproduce every model number, table and figure of the paper from the curated data (data/) and the parameter estimates
-(estimates/). About 80 min on 12 cores. Writes results/ (intermediate results) and output/ (numbers.tex, tables, figures),
+(estimates/). About 90 min on 12 cores. Writes results/ (intermediate results) and output/ (numbers.tex, tables, figures),
 then compares output/ with the checksums of the version used in the paper (output/SHA256SUMS).
 python run_all.py [--check-estimates]   (env NW: worker processes, default: number of cores - 1)"""
 import os, sys, time, hashlib, subprocess
@@ -11,11 +11,17 @@ WARM = ("import model as Mo, pulses as P; from common import BASE, REAL, params;
         "P.run_pulse(P.column(params(), 1), 1.0, .1, tmax=1.)")
 STEPS = [("compile the kernels", ["-c", WARM]),
          ("single-column pulses of 2025: pulse path, Bo per column", ["pulses.py", "check"]),
-         ("physical constants of every parameter set", ["pulses.py", "phys"])]
+         ("physical constants of every parameter set", ["pulses.py", "phys"]),
+         ("objective and HPLC samples of every parameter set", ["estimate.py", "samples"]),
+         ("v1.0.0 parameter sets (column factors) converted to a porosity per column", ["porosity.py"])]
 STEPS += [(f"station model: {c}", ["station.py", c]) for c in ("single", "B", "C", "C2", "E", "D", "V0", "grid", "phase", "batch", "eqads", "reopt")]
-STEPS += [(f"station model: other estimate {s}", ["station.py", "xpar", s]) for s in ("langmuir", "langmuir_const", "validation", "vatt_0p5", "vatt_2p0")]
+STEPS += [(f"station model: other estimate {s}", ["station.py", "xpar", s]) for s in ("langmuir", "langmuir_const", "validation", "vatt_0p5", "vatt_2p0", "free")]
+STEPS += [("station model: validation estimate (zone II scan)", ["station.py", "B", "validation"]),
+          ("station model: best end point of the search, extra-column volumes removed", ["station.py", "V0", "free"]),
+          ("station model: best end point of the search, selectivity and plates", ["station.py", "E", "free"])]
 STEPS += [("station model: four columns in series for every estimate", ["station.py", "xbatch"])]
 STEPS += [("station model: flow rates and switching time scaled together", ["station.py", "scale"])]
+STEPS += [("station model: local equilibrium (LDF rate constant x 10 and x 100)", ["station.py", "km"])]
 STEPS += [(f"further simulations: {lab}", ["further.py", c]) for c, lab in (("tmb", "8 to 32 columns (approach to the true moving bed)"),
           ("pew", "partial extract withdrawal and partial discard"), ("hu", "plate height proportional to the velocity"))]
 STEPS += [(f"plant history: {c}", ["plant.py", c]) for c in ("fig_data", "css", "settle", "outage", "profiles", "history")]

@@ -67,8 +67,14 @@ the parameters that the estimates replace).
 
 - **parameter_sets.json**: the parameter sets: `paper` (the station model of the paper), `validation` (estimated without the
   partial-feed data), `langmuir` (modified competitive Langmuir isotherm), `langmuir_const` (the same without the partial-feed
-  data), `vatt_0p5`, `vatt_2p0` (other fixed volumes of the column fittings). Each with its objective, feed, objective value
-  `J`, and the parameters `d`.
-- **records.json**: summaries of the estimation runs the paper reports (start, best, generations, convergence, multi-start
-  search, identifiability, profile over the volume of the fittings), and outputs of two alternative estimates kept from the
-  time of the runs.
+  data), `vatt_0p5`, `vatt_2p0` (other fixed volumes of the column fittings), `free` (best end point of the multi-start
+  search, volumes of the column fittings free). Each with its objective, feed, objective value `J`, and the parameters `d`:
+  factors on the base model, extra-column volumes [mL], and `e0`..`e3`, the deviations of the external porosity of the
+  columns from the mean 0.376 (sum zero; model column j carries e_i with i = `RPERM[j]`; in the order of the
+  physical columns 1–4 of the paper: `e2`, `e1`, `e0`, `e3`).
+- **parameter_sets_v1.json**: the same sets in version 1.0.0, with factors `c0`..`c3` per column on the isotherm and a bed
+  length of 305 mm; the starts of the estimates of `parameter_sets.json` (converted by `code/porosity.py`).
+- **estimation_runs.json**: summaries of the estimation runs of version 1.1.0 that gave `parameter_sets.json` (start, bounds,
+  stages, generations, seed, objective), written by `estimate.py collect` and read by `make_numbers.py`.
+- **records.json**: summaries of the estimation runs of version 1.0.0 that the paper reports (start, best, generations,
+  convergence, multi-start search, identifiability, profile over the volume of the fittings).

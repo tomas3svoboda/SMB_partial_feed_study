@@ -4,7 +4,7 @@ Inputs: results/ (plant.py, station.py, pulses.py, longrun.py, ri_gain.py, weeke
 records.json: the estimation runs). python make_numbers.py -> output/numbers.tex, output/tables/tab_*.tex"""
 import os, json, pickle
 import numpy as np
-from common import RES, OUT, TAB, SETS, REC, DATA
+from common import RES, OUT, TAB, SETS, REC, DATA, EST
 
 N = {}
 def put(k, v, nd=1):
@@ -76,7 +76,7 @@ S = {n: rj(f"paper_sims_{n}") for n in ("B", "C", "C2", "D", "single", "V0")} | 
 CASES = []   # (key, label, rows constant, rows pulsed)
 B = S["B"]["rows"]; CASES.append(("station", "Station model (fitted)", grp(B, prof="constant"), grp(B, prof="pulsed")))
 CASES.append(("quarter", "Station, all feed in the first quarter", None, grp(B, prof="quarter")))
-CASES.append(("equal", "Four equal columns (mean retention)", grp(S["C"]["rows"], prof="constant"), grp(S["C"]["rows"], prof="pulsed")))
+CASES.append(("equal", "Four equal columns (mean porosity)", grp(S["C"]["rows"], prof="constant"), grp(S["C"]["rows"], prof="pulsed")))
 CASES.append(("unevenBo", "Uneven dispersion (Bo per column)", grp(S["C2"]["rows"], prof="constant"), grp(S["C2"]["rows"], prof="pulsed")))
 V = S["V0"]
 for t, lab in (("no V2/V4", "Without the zone II and IV pump lines"), ("no V2/V4/VD", "\\quad and without the column fittings"),
@@ -116,7 +116,7 @@ for k in ("noVlines", "noVlinesfit", "noECV"):
     put(f"cost-{k}-const-10", g(f"{k}-constant-10") - g("station-constant-10")); put(f"cost-{k}-puls-10", g(f"{k}-pulsed-10") - g("station-pulsed-10"))
 put("cost-uneven-const-10", abs(g("equal-constant-10") - g("station-constant-10")), 2); put("cost-uneven-puls-10", abs(g("equal-pulsed-10") - g("station-pulsed-10")), 2)
 put("noecv-ideal4-dmax", max(abs(g(f"noECV-{p}-10") - g(f"ideal4-{p}-10")) for p in ("constant", "pulsed")))   # station code without ECV vs the ideal unit
-_cu = g("cost-uneven-const-10"); put("cost-uneven-txt", "less than 0.1~point" if _cu < 0.05 else f"{_cu:.1f}~point")   # from purities rounded to 0.1
+_cu = g("cost-uneven-const-10"); put("cost-uneven-txt", "less than 0.1~points" if _cu < 0.05 else f"{_cu:.1f}~points")   # from purities rounded to 0.1
 put("cost-unevenBo-const-10", g("station-constant-10") - g("unevenBo-constant-10"), 2); put("cost-unevenBo-puls-10", g("station-pulsed-10") - g("unevenBo-pulsed-10"), 2)
 put("gain-pulse-10", g("station-pulsed-10") - g("station-constant-10")); put("gain-sel105-const", g("selx1p05-constant-10") - g("station-constant-10"), 0)
 put("gain-sel105-puls", g("selx1p05-pulsed-10") - g("station-pulsed-10"), 0)
@@ -135,17 +135,25 @@ put("pulsed-over-single-rmax", float(_xr[np.isfinite(_dp)].max()), 0)
 
 # ---------------------------------------------------------------- physical parameters of the paper model (pulses.py phys)
 ph = rj("phys_paper")
-c0 = ph["cols"][0]; lam, H, b, Bo = (np.array(c0[k]) for k in ("lam", "H", "b", "Bo"))
+c0 = ph["cols"][0]; lam, H, b, Bo = (np.array(c0[k]) for k in ("lam", "H", "b", "Bo"))      # one isotherm and Bo for the four columns
+EPSm = float(np.mean([c["eps"] for c in ph["cols"]])); Lc = c0["L"]                            # mean external porosity, bed length [mm]
 put("lamG", lam[0], 4); put("lamM", lam[1], 4); put("HG", H[0], 4); put("HM", H[1], 4); put("bG", b[0], 3); put("bM", b[1], 3); put("BoG", Bo[0], 0); put("BoM", Bo[1], 0)
-put("hetp-lo", 2 * 305.0 / Bo.max(), 1); put("hetp-hi", 2 * 305.0 / Bo.min(), 1)        # dispersive plate height 2L/Bo [mm], L = L_COL of model.py
+put("hetp-lo", 2 * Lc / Bo.max(), 1); put("hetp-hi", 2 * Lc / Bo.min(), 1)              # dispersive plate height 2L/Bo [mm]
 sel0 = (lam[1] + H[1]) / (lam[0] + H[0]); cF = np.array(F["CF"]); den = 1 + b @ cF
 selF = (lam[1] + H[1] / den) / (lam[0] + H[0] / den); put("sel0", sel0, 3); put("selF", selF, 3); put("sel105", 1.05 * selF, 3); put("sel110", 1.10 * selF, 3)
-rel = [np.mean(np.array(c["lam"]) + np.array(c["H"])) for c in ph["cols"]]; COL_OF = (0, 2, 3, 1)      # model column -> physical column
-relp = np.empty(4); relp[list(COL_OF)] = np.array(rel) / np.mean(rel)
-for i in range(4): put(f"ret-col{i + 1}", relp[i], 3)
+# column k: retention per bed volume T_k = eps_k + (1 - eps_k) K_k (mean of the two sugars), expressed as the factor r_k on the Henry
+# constants that gives T_k in a column of the mean porosity (the shift of the column in the (m_II, m_III) plane, relative to K)
+COL_OF = (0, 2, 3, 1)                                                                           # model column -> physical column
+Kc = np.array([np.mean(np.array(c["lam"]) + np.array(c["H"])) for c in ph["cols"]]); Ec = np.array([c["eps"] for c in ph["cols"]])
+Tc = Ec + (1 - Ec) * Kc; rel = (Tc - EPSm) / ((1 - EPSm) * Kc.mean())
+relp = np.empty(4); relp[list(COL_OF)] = rel / np.mean(rel); epsp = np.empty(4); epsp[list(COL_OF)] = Ec; Tp = np.empty(4); Tp[list(COL_OF)] = Tc
+for i in range(4): put(f"ret-col{i + 1}", relp[i], 3); put(f"eps-col{i + 1}", epsp[i], 3)
 put("ret-lo", relp.min(), 2); put("ret-hi", relp.max(), 2); put("ret-span", 100 * (relp.max() / relp.min() - 1), 0)
+put("eps-lo", epsp.min(), 2); put("eps-hi", epsp.max(), 2); put("eps-mean", EPSm, 3); put("Vret-span", 100 * (Tp.max() / Tp.min() - 1), 0)
+put("eps-col-order", "".join(str(i + 1) for i in np.argsort(epsp)))                              # columns from the densest to the loosest bed
+put("L-col", Lc, 0)
 # single-column resolution at infinite dilution: N = Bo/2 (EDM, HETP = 2L/Bo), k' = F (lambda + H), F = (1 - eps)/eps
-Fph = (1 - c0["eps"]) / c0["eps"]; kM = Fph * np.mean([c["lam"][1] + c["H"][1] for c in ph["cols"]])
+Fph = (1 - EPSm) / EPSm; kM = Fph * np.mean([c["lam"][1] + c["H"][1] for c in ph["cols"]])
 Nm = Bo[1] / 2; put("Nplates", Nm, 0); put("kM", kM, 2); put("Rs1", np.sqrt(Nm) / 4 * (sel0 - 1) / sel0 * kM / (1 + kM), 3)
 put("Rs1F", np.sqrt(Nm) / 4 * (selF - 1) / selF * kM / (1 + kM), 3)                     # with the selectivity at the feed concentration
 put("Rs1-Bo4", np.sqrt(4 * Nm) / 4 * (sel0 - 1) / sel0 * kM / (1 + kM), 2)              # with four times the plate number
@@ -170,15 +178,15 @@ put("VII", ph["V2"], 2); put("VIV", ph["V4"], 2)
 for k in ("fII", "fIV", "fIV2"): put(k, x[k], 3)
 put("ff-maxdev", 100 * max(abs(x[k] - 1) for k in ("fII", "fIV", "fIV2")), 1)
 # extra-column volume against the bed: column-attached per column, zone-fixed total, all; interstitial bed volume eps V_c of one column
-Vbed = c0["eps"] * np.pi / 4 * (c0["d"] / 10) ** 2 * c0["L"] / 10; Vatt = x["VDN"] + x["VDO"]
+Vbed = EPSm * np.pi / 4 * (c0["d"] / 10) ** 2 * Lc / 10; Vatt = x["VDN"] + x["VDO"]
 Vfix = sum(x[k] for k in ("VE", "V23", "VR", "V1", "V0")) + ph["V2"] + ph["V4"]
 put("Vbed", Vbed, 1); put("Vatt", Vatt, 2); put("Vatt-pct", 100 * Vatt / Vbed, 0); put("Vfix", Vfix, 1); put("Vecv", 4 * Vatt + Vfix, 1)
 put("Vecv-pct", 100 * (4 * Vatt + Vfix) / (4 * Vbed), 0); put("Vlines-pct", 100 * (ph["V2"] + ph["V4"]) / Vbed, 0)
-# parameter table: mean column (lambda, H, b scale together with the column factor r_k, so column k = mean x r_k)
+# parameter table: one isotherm for the four columns (resin and sugars), porosity per column
 mlam, mH, mb = (np.mean([np.array(c[k]) for c in ph["cols"]], axis=0) for k in ("lam", "H", "b"))
 # equilibrium theory (linear, mean column): the triangle of complete separation spans H_G < m_II, m_III < H_M; in flow terms
 # Delta m = Delta Q t* / ((1 - eps) V_c); compared with the feed flow rate and with the mean extra-column volume per zone
-Vsol = (1 - c0["eps"]) * Vbed / c0["eps"]; TS = 10.015; HGm, HMm = mlam[0] + mH[0], mlam[1] + mH[1]
+Vsol = (1 - EPSm) * Vbed / EPSm; TS = 10.015; HGm, HMm = mlam[0] + mH[0], mlam[1] + mH[1]
 put("m-HG", HGm, 3); put("m-HM", HMm, 3); put("m-win", HMm - HGm, 4); put("m-Vsol", Vsol, 1); put("m-qwin", (HMm - HGm) * Vsol / TS, 3)
 put("m-dmF", 0.198 * TS / Vsol, 3); put("m-ratioF", 0.198 * TS / Vsol / (HMm - HGm), 0); put("m-dmECV", (4 * Vatt + Vfix) / 4 / Vsol, 2)
 put("m-ratioECV", (4 * Vatt + Vfix) / 4 / Vsol / (HMm - HGm), 0); put("m-Vzone", (4 * Vatt + Vfix) / 4, 2)
@@ -194,11 +202,10 @@ ISO_ROWS = ([(r"Henry constant, Gal / Man", r"$K_{\mathrm{H},i}$", f"{mlam[0]:.3
              (r"Initial slope of the Langmuir term, Gal / Man", r"$H_i = q_\mathrm{s} b_i$", f"{mH[0]:.4f} / {mH[1]:.4f}", r"[-]", "derived"),
              (r"Selectivity at infinite dilution / at feed", r"$\alpha$", f"{sel0:.3f} / {selF:.3f}", r"[-]", "derived")])
 P_ = [(r"Column length", r"$L$", f"{c0['L']:.0f}", r"[mm]", "fixed"), (r"Column inner diameter", r"$d_\mathrm{c}$", f"{c0['d']:.0f}", r"[mm]", "fixed"),
-      (r"External porosity", r"$\varepsilon_\mathrm{e}$", f"{c0['eps']:.3f}", r"[-]", "fixed")] + ISO_ROWS + [
+      (r"External porosity, mean of the four columns", r"$\bar\varepsilon_\mathrm{e}$", f"{EPSm:.3f}", r"[-]", "fixed"),
+      (r"External porosity, columns 1 / 2 / 3 / 4", r"$\varepsilon_{\mathrm{e},k}$", " / ".join(f"{v:.3f}" for v in epsp), r"[-]", "fitted")] + ISO_ROWS + [
       (r"Bodenstein number, Gal / Man", r"$Bo_i$", f"{Bo[0]:.0f} / {Bo[1]:.0f}", r"[-]", "fitted"),
-      (r"Mass transfer coefficient (LDF)", r"$k_\mathrm{m}$", f"{c0['km'][0]:.0f}", r"[s$^{-1}$]", "fixed"),
       (r"Molecular diffusivity", r"$D_\mathrm{m}$", r"$7\times10^{-10}$", r"[m$^2$/s]", "fixed"),
-      (r"Column factor, columns 1 / 2 / 3 / 4", r"$r_k$", " / ".join(f"{v:.3f}" for v in relp), r"[-]", "fitted"),
       (r"Column inlet / outlet fitting (travel with the column)", r"$V_\mathrm{in}$, $V_\mathrm{out}$", f"{x['VDN']:.2f} / {x['VDO']:.2f}", r"[mL]", ("sum fixed, split fitted" if VATT_FIX is not None else "fitted")),
       (r"Zone I outlet to extract port", r"$V_\mathrm{E}$", f"{x['VE']:.2f}", r"[mL]", "fitted"),
       (r"Zone II pump line / zone IV pump line", r"$V_\mathrm{II}$, $V_\mathrm{IV}$", f"{ph['V2']:.2f} / {ph['V4']:.2f}", r"[mL]", "fitted"),
@@ -225,6 +232,8 @@ for case, fi in pc["fits"].items():
     # ranking of the columns by the first moment of mannose, measured and with the path
     _rm = [r["column"] for r in sorted(fi["rows"], key=lambda r: r["mom_meas"][1][0] * r["Q"])]; _rp = [r["column"] for r in sorted(fi["rows"], key=lambda r: r["mom_path"][1][0] * r["Q"])]
     put(f"pulse{case}-rank-meas", "".join(map(str, _rm))); put(f"pulse{case}-rank-mod", "".join(map(str, _rp)))
+    if case == "A" and not (_rm[0] == _rp[0] == 1 and (_rm.index(2) < _rm.index(3)) != (_rp.index(2) < _rp.index(3))):
+        print("CHECK the SI pulse text: 'column 1 least retained in both, columns 2 and 3 ranked differently'", _rm, _rp)
     for i, r in enumerate(fi["rows"]): put(f"pulse{case}-fac-col{r['column']}", fi["bo_factor"][r["column"] - 1], 2)
     cutc = sorted(fi["rows"][0]["cut_col"], key=lambda a: a["rec"]); put("pulse-colonly-10", float(np.interp(10, [a["rec"] for a in cutc], [a["pur"] for a in cutc])), 1)
     pur_whole = [r["cut_meas"][0]["pur"] for r in fi["rows"]]; put("pulse-whole-lo", min(pur_whole), 1); put("pulse-whole-hi", max(pur_whole), 1)
@@ -436,27 +445,32 @@ rs_ = rj("review_scale"); _a10 = rs_["at10"]
 put("scale-lo", min(rs_["s"]), 1); put("scale-hi", max(rs_["s"]), 2); put("scale-dpur-max", rs_["dpur_max"], 2); put("scale-drec-max", rs_["drec_max"], 1)
 put("scale-d10-max", max(abs(_a10[f"{s_} | {p}"] - _a10[f"1.0 | {p}"]) for s_ in rs_["s"] for p in ("constant", "pulsed")), 2)
 assert abs(_a10["1.0 | constant"] - g("station-constant-10")) < .05 and abs(_a10["1.0 | pulsed"] - g("station-pulsed-10")) < .05
+# local equilibrium (station.py km): the LDF of the kernel with k_m x 10 and x 100
+rk_ = rj("review_km"); put("km-dpur-max", rk_["dpur_max"], 3); put("km", f"{min(rk_['km']):.0f}", 0)
+assert abs(rk_["at"]["1000 | constant | 10"] - g("station-constant-10")) < .05 and abs(rk_["at"]["1000 | pulsed | 10"] - g("station-pulsed-10")) < .05
 for p in ("constant", "pulsed"): put(f"reopt-noecv-{p}-gain", g(f"reopt-noecv-{p}-best") - g(f"noECV-{p}-10"))
 for p in ("constant", "pulsed"):
     put(f"reopt-gain-st-{p}", g(f"reopt-st-{p}-best") - g(f"reopt-st-{p}-at"))
     put(f"reopt-cost-noecv-{p}", g(f"reopt-noecv-{p}-best") - g(f"reopt-st-{p}-best")); put(f"reopt-gain-sel105-{p}", g(f"reopt-sel105-{p}-best") - g(f"reopt-st-{p}-best"))
 # cost of the extra-column volume and the batch column for several parameter sets (station.py xpar; the paper model from reopt / batch):
 # paper, langmuir (modified Langmuir), langmuir_const / validation (estimates without partial-feed data), vatt_0p5 / vatt_2p0 (V_in + V_out
-# fixed at 0.5 and 2.0 mL), free (the best end point of the global search, V_att free: frozen outputs in records.json).
+# fixed at 0.5 and 2.0 mL), free (the best end point of the multi-start search, V_att free), all with a porosity per column.
 # Like for like: Q_IV at the station value (f4 = 1.0), Q_I 2.135 or 2.335 (best), Q_E scanned
 XPS = {"paper": True, "const": rj("review_xpar_langmuir_const"), "constlin": rj("review_xpar_validation"), "joint5": rj("review_xpar_langmuir"),
-       "v05": rj("review_xpar_vatt_0p5"), "v20": rj("review_xpar_vatt_2p0"), "free": True}
+       "v05": rj("review_xpar_vatt_0p5"), "v20": rj("review_xpar_vatt_2p0"), "free": rj("review_xpar_free")}
 put("vattb-Vlo", SETS["vatt_0p5"]["VATT"], 1); put("vattb-Vhi", SETS["vatt_2p0"]["VATT"], 1)
-FREE = REC["vattfree_outputs_20261223"]
-for k_ in ("cost-Bo05-const", "cost-Bo05-puls", "gain-Bo2-const", "gain-Bo2-puls", "gain-Bo4-const", "gain-Bo4-puls", "cost-noECV-const-10",
-           "cost-noECV-puls-10", "ideal6-constant-10", "ideal8-constant-10", "eq6-constant-10", "eq8-constant-10", "batch-ideal-10", "BoG", "BoM",
-           "pgain-ideal6", "pgain-ideal8", "gain-sel105-const", "gain-sel105-puls"):
-    if k_ in FREE["numbers"]: N[f"free-{k_}"] = FREE["numbers"][k_]
+# best end point of the search: extra-column volumes removed (station.py V0 free) and plates (station.py E free, Bo x2 / x4 on N_x 750)
+_V0f, _Ef = rj("paper_sims_V0_free"), rj("paper_sims_E_free")["rows"]; _pk = dict(constant="const", pulsed="puls")
+for p, k_ in _pk.items():
+    st_ = at(grp(_V0f, "station", p), 10); put(f"free-cost-noECV-{k_}-10", at(grp(_V0f, "none", p), 10) - st_)
+    for t_, kk_ in (("Bo x0.5", "Bo05"), ("Bo x2.0", "Bo2"), ("Bo x4.0", "Bo4")):
+        v_ = at(grp(_Ef, t_, p), 10) - at(grp(_Ef, "sel x1.0" if kk_ == "Bo05" else "station nx750", p), 10); put(f"free-{'cost' if kk_ == 'Bo05' else 'gain'}-{kk_}-{k_}", -v_ if kk_ == "Bo05" else v_)
+_phf = rj("phys_free")["cols"][0]; put("free-BoG", _phf["Bo"][0], 0); put("free-BoM", _phf["Bo"][1], 0)
+_df = SETS["free"]["d"]; put("free-Vatt", _df["VDN"] + _df["VDO"], 1); put("free-Vin", _df["VDN"], 2); put("free-Vout", _df["VDO"], 2)
 XV = {}
 for s_, r_ in XPS.items():
-    if s_ in ("paper", "free"):
-        if s_ == "paper": gr_ = {kk: v["grid"] for kk, v in ro["best"].items()}; bt_ = {b["var"]: b["at_rec"]["10"] for b in rb["batch"]}
-        else: gr_ = FREE["reopt_grid"]; bt_ = FREE["batch_at10"]
+    if s_ == "paper":
+        gr_ = {kk: v["grid"] for kk, v in ro["best"].items()}; bt_ = {b["var"]: b["at_rec"]["10"] for b in rb["batch"]}
         st_ = {p: gr_[f"station | {p}"]["2.335/1.0"] for p in ("constant", "pulsed")}
         ne_ = {p: float(np.nanmax([gr_[f"no extra-column volume | {p}"].get(q, np.nan) for q in ("2.135/1.0", "2.335/1.0")])) for p in ("constant", "pulsed")}
     else:
@@ -472,9 +486,9 @@ for k_ in ("ecvc", "ecvp", "bi", "bf", "smbbf", "smbbi", "pbf", "gain"):
     vals_ = [XV[s_][k_] for s_ in XV]; put(f"xp-{k_}-lo", min(vals_)); put(f"xp-{k_}-hi", max(vals_))
 allecv_ = [XV[s_][k_] for s_ in XV for k_ in ("ecvc", "ecvp")]; put("xp-ecv-lo", min(allecv_)); put("xp-ecv-hi", max(allecv_))
 put("xp-nsets", len(XV), 0)
-# four columns in series with their fittings, 1.25 mL/min and Q_I (station.py xbatch), for every set but the best end point (parameters not kept)
+# four columns in series with their fittings, 1.25 mL/min and Q_I (station.py xbatch), for every parameter set
 XB = {(r["set"], round(r["Q"], 3)): r["at_rec"]["10"] for r in rj("review_xbatch")["rows"]}
-XBN = dict(paper="paper", const="langmuir_const", constlin="validation", joint5="langmuir", v05="vatt_0p5", v20="vatt_2p0")
+XBN = dict(paper="paper", const="langmuir_const", constlin="validation", joint5="langmuir", v05="vatt_0p5", v20="vatt_2p0", free="free")
 assert abs(XB[("paper", 1.25)] - g("batch-s4fit-10")) < .05, "xbatch and batch disagree for the paper model"
 s4c_, s4p_, s4v_ = [], [], []
 for s_, n_ in XBN.items():
@@ -488,11 +502,10 @@ p5_ = rj("phys_langmuir")["cols"]
 l5_, h5_, b5_ = (np.mean([np.array(c[k]) for c in p5_], axis=0) for k in ("lam", "H", "b")); den5_ = 1 + b5_ @ np.array([5.98, 9.03])
 put("j5-sel0", (l5_[1] + h5_[1]) / (l5_[0] + h5_[0]), 3); put("j5-selF", (l5_[1] + h5_[1] / den5_) / (l5_[0] + h5_[0] / den5_), 3)
 put("j5-qs", h5_[0] / b5_[0], 3); put("j5-KHG", l5_[0] + h5_[0], 3); put("j5-KHM", l5_[1] + h5_[1], 3)
-LO = REC["langmuir_outputs_20261220"]; rows5_ = LO["station_rows"]          # its station curves and data terms (frozen 20 Dec 2026)
-for p in ("constant", "pulsed"):
-    for R in (5, 10, 20): put(f"j5-station-{p}-{R}", at(grp(rows5_, prof=p), R))
-put("j5-gain-10", g("j5-station-pulsed-10") - g("j5-station-constant-10"))
-put("j5-data", LO["data_terms"], 2)
+ES = rj("estimate_samples")                                               # objective, prior and HPLC samples of every set (estimate.py samples)
+put("j5-station-constant-10", XV["joint5"]["stc"]); put("j5-station-pulsed-10", XV["joint5"]["stp"])
+put("j5-gain-10", round(XV["joint5"]["stp"], 1) - round(XV["joint5"]["stc"], 1))
+put("j5-data", ES["langmuir"]["J"] - ES["langmuir"]["prior"], 2)
 
 # ---------------------------------------------------------------- estimation runs (estimates/records.json)
 # no partial-feed data (const: Langmuir, constlin: linear = the validation estimate), linear isotherm (lin, lincont = continuation),
@@ -501,8 +514,11 @@ PFIX_LIN = 0.05 * (2 * ((1e-9 - 1.) / .3) ** 2 + ((1. - 1.) / .4) ** 2)     # pr
 put("pfix-lin", PFIX_LIN, 2)
 put("xlincont-J", REC["joint5x_lincont_iso"]["J"] - PFIX_LIN, 2)            # the continuation was stopped for the global search: best point only
 x5_ = LS["d"]
-for case in ("blind", "const", "constlin", "lin", "cont"):
-    r_ = REC["joint5x_constlinvf"] if case == "constlin" else REC[f"joint5x_{case}"]
+V1S = json.load(open(os.path.join(EST, "parameter_sets_v1.json"), encoding="utf-8"))   # version 1.0.0 sets
+RUNS = json.load(open(os.path.join(EST, "estimation_runs.json"), encoding="utf-8"))   # summaries of the estimation runs (estimate.py collect)
+# (the validation estimate, constlin, is taken from the re-estimated parameter set below, not from its version 1.0.0 record)
+for case in ("blind", "const", "lin", "cont"):
+    r_ = REC[f"joint5x_{case}"]
     b_ = r_.get("best") or r_["start"]; pf_ = PFIX_LIN if case in ("lin", "lincont", "constlin") else 0.
     put(f"x{case}-J", b_["J"] - pf_, 2); put(f"x{case}-gen", r_.get("generations", 0), 0)
     # Jc (constant-feed part) contains the prior, hence the constant of the fixed Langmuir factors for linear sets
@@ -522,7 +538,7 @@ for case in ("blind", "const", "constlin", "lin", "cont"):
         if case != "cont" and r_.get("start"): put(f"x{case}-start", r_["start"]["J"] - pf_, 2)       # F at the (linearised) start values
     if case == "cont":                                 # CMA-ES start = estimate moved to >= 0.02 of the bound range
         put("xcont-start", float(r_["start_value_line"].split()[-1]), 2)
-        put("xcont-sclip", 0.15 + 0.02 * (2.0 - 0.15), 3); put("xcont-sG", x5_["sG"], 3); put("xcont-sM", x5_["sM"], 3)
+        put("xcont-sclip", 0.15 + 0.02 * (2.0 - 0.15), 3); put("xcont-sG", V1S["langmuir"]["d"]["sG"], 3); put("xcont-sM", V1S["langmuir"]["d"]["sM"], 3)   # version 1.0.0 estimate
     if case in ("const", "constlin", "blind"):         # partial-feed extract samples and fractions: deviation from the measurement
         PUL = ("Ext_9", "Ext_10", "Ext_12", "Ext_13", "Ext_14"); FRS = [f"F0{i}" for i in range(26, 36)]
         dv = lambda S_, L_: max(abs(S_[n]["model"] - S_[n]["meas"]) for n in L_ if n in S_)
@@ -545,7 +561,19 @@ for case in ("blind", "const", "constlin", "lin", "cont"):
         x_ = b_["x"]; put("xlin-alpha", (x_["aM"] / d["aM"] * lam[1]) / (x_["aG"] / d["aG"] * lam[0]), 3)   # linear coefficients scale with aG, aM
         S0_ = r_["start"]["samples"]; dd_ = [S0_[n]["meas"] - S0_[n]["model"] for n in ("Ext_9", "Ext_10", "Ext_11", "Ext_12", "Ext_13", "Ext_14", "Ext_15") if n in S0_]
         put("xlin-st-dlo", min(dd_), 0); put("xlin-st-dhi", max(dd_), 0)       # linearised start: extract purity too low by
-# validation estimate: with V_att free it ended at xconstlinfree-Vatt mL; with V_att fixed as in the paper model and the measured feed it
+PUL = ("Ext_9", "Ext_10", "Ext_12", "Ext_13", "Ext_14"); FRS = [f"F0{i}" for i in range(26, 36)]
+_sv, _sp = ES["validation"]["samples"], ES["paper"]["samples"]
+_dvs = lambda S_, L_: max(abs(S_[n]["model"] - S_[n]["meas"]) for n in L_ if n in S_)
+_rts = lambda S_, L_: max(max(S_[n]["model_tot"] / S_[n]["meas_tot"], S_[n]["meas_tot"] / S_[n]["model_tot"]) for n in L_ if n in S_)
+put("xconstlin-dev-ext", _dvs(_sv, PUL)); put("xconstlin-ref-dev-ext", _dvs(_sp, PUL)); put("xconstlin-dev-frac", _dvs(_sv, FRS)); put("xconstlin-tot-frac", _rts(_sv, FRS))
+put("xconstlin-gap197", _sv["Ext_14"]["model"] - _sv["Ext_15"]["model"])
+_bv = rj("paper_sims_B_validation")["rows"]                                  # station basis (zone II scan), as gain-pulse-10
+for p_ in ("constant", "pulsed"):
+    for R_ in (5, 10, 20): put(f"xconstlin-{p_}-{R_}", at(grp(_bv, prof=p_), R_))
+put("xconstlin-gain-10", g("xconstlin-pulsed-10") - g("xconstlin-constant-10"))
+put("xconstlin-Jc", ES["validation"]["Jc"] - PFIX_LIN, 2)
+assert abs(_sp["Ext_13"]["model"] - pu(*M["Ext_13"])) < .01, "samples of the paper model as in fig_data"
+# validation estimate (v1.0.0, column factors): with V_att free it ended at xconstlinfree-Vatt mL; with V_att fixed as in the paper model and the measured feed it
 # lowered Jc from the moved start
 _cf, _cv = REC["joint5x_constlin"], REC["joint5x_constlinvf"]
 _bf = _cf.get("best") or _cf["start"]; put("xconstlinfree-Vatt", _bf["x"]["VDN"] + _bf["x"]["VDO"], 2); put("xconstlinfree-gen", _cf.get("generations", 0), 0)
@@ -576,6 +604,7 @@ for k_ in ("T2", "T4", "T5"): put(f"hist-{k_}-dJ", _h[k_]["dJ"], 2); put(f"hist-
 put("hist-hold-dJ", max(_h[k_]["dJ"] for k_ in ("T2", "T4", "T5")), 2); put("hist-hold-dpur", max(_h[k_]["dpur_max"] for k_ in ("T2", "T4", "T5")), 2)
 assert min(_h[k_]["dJ"] for k_ in ("T2", "T4", "T5")) >= 0, "text: restoring the holds raises F (changes by at most hist-hold-dJ)"
 put("hist-T3-dJ", abs(_h["T3"]["dJ"]), 2); put("hist-T3-later", _later(_h["T3"], ("Ext_3", "Raf_1")), 2)
+_l3 = _later(_h["T3"], ("Ext_3", "Raf_1")); put("hist-T3-later-txt", "by less than 0.01~points" if _l3 < .005 else f"by at most {_l3:.2f}~points")
 for k_, (n_, i_) in dict(Ext3=("Ext_3", "T3"), Ext3all=("Ext_3", "all")).items():
     v_ = _h[i_][n_]; put(f"hist-{k_}-pur-base", v_["base"][0]); put(f"hist-{k_}-pur", v_["var"][0]); put(f"hist-{k_}-pur-hplc", v_["hplc"][0])
     put(f"hist-{k_}-tot-base", v_["base"][1], 3); put(f"hist-{k_}-tot", v_["var"][1], 3); put(f"hist-{k_}-tot-hplc", v_["hplc"][1], 3)
@@ -584,7 +613,9 @@ put("hist-Ext4-tot-last", _p4["base"][1], 3); put("hist-Ext4-tot-pool", _p4["var
 put("hist-all-J", _h["all"]["J"] - PFIXr, 2); put("hist-all-dJ", abs(_h["all"]["dJ"]), 2); put("hist-all-late", _h["all"]["dpur_max_longrun"], 2)
 put("hist-all-dext3", abs(_h["all"]["dpur"]["Ext_3"]), 1); put("hist-all-later", _later(_h["all"], ("Ext_3", "Raf_1")), 2)
 put("hist-ext9-dpur", _h["ext9"]["dpur_max"], 3)
-assert _h["all"]["dJ"] < 0 and _h["T3"]["dJ"] < 0, "text: the logged operation lowers F"
+_t3 = _h["T3"]["dJ_parts"]; put("hist-T3-dhplc", -_t3["hplc"], 2); put("hist-T3-dri", _t3["ri"], 2)
+assert _h["T3"]["dJ"] > 0 and _t3["hplc"] < 0 and _t3["ri"] > 0, "text: with the stops the HPLC terms fall, the RI of phase 1 fits worse and F rises"
+assert abs(_h["T3"]["dJ"] - _t3["hplc"] - _t3["ri"]) < .01, "text: the two parts make up the change of F"
 _row = lambda a, b, v, dj=True: (a, b, _sg(v["dJ"]) if dj else "--", f"{v['dpur_max']:.2f} ({_nm(v['dpur_max_at'])})", f"{v['dpur_max_longrun']:.2f}")
 tab("tab_s_history.tex", [
     _row(f"start: {_r['warm']} periods of the base model at the phase-1 set values", f"{_r['warm']} periods of the station model", _h["T1_48"]),
@@ -634,7 +665,7 @@ for k_, nd_ in (("lamG", 2), ("lamM", 2), ("dlam", 3), ("sel", 3), ("Vatt", 1), 
 put("gi-VR-spread", max(100 * (R_[k_][1] - R_[k_][0]) / (0.5 * (R_[k_][1] + R_[k_][0])) for k_ in ("VRG", "VRM")), 1)
 
 # profile of the column-attached volume: best F at fixed V_in + V_out; the paper model fixes it at the plumbing estimate (VATT_FIX).
-put("free-data", FREE["data_terms"], 2)            # data terms of the global estimate with V_att free
+put("free-data", ES["free"]["J"] - ES["free"]["prior"], 2); put("free-J", ES["free"]["J"] - PFIX_LIN, 2)   # best end point, porosity per column
 vp_ = REC["joint5v_profile"]
 VR_ = sorted(vp_["rows"], key=lambda r: r["VATT"]); free_ = [r for r in VR_ if not r["fixed"]][0]; fixed_ = [r for r in VR_ if r["fixed"]]
 put("vatt-Vfix", VATT_FIX, 1); put("vatt-Ffree", free_["F"], 2); put("vatt-Vfree", free_["VATT"], 1)
@@ -674,19 +705,25 @@ put("rifeed-riterm0", _rr["start"]["ri_term"], 2); put("rifeed-riterm", _rr["bes
 put("rifeed-riterm0-G", _rr["start"]["ri_term_G"], 2)
 
 # parameters and bounds of both estimates (SI): linear (paper model) and modified Langmuir
+from common import BASE
+E_PHYS = tuple(f"e{BASE['RPERM'][COL_OF.index(k)]}" for k in range(4))   # e_i of physical columns 1-4 (model column j carries e_RPERM[j])
 BND = [("VDN, VDO", r"$V_\mathrm{in}$, $V_\mathrm{out}$ [mL]", (f"sum {VATT_FIX:.1f}$^{{a}}$; 0--3.0" if VATT_FIX is not None else "0--3.0"), ("VDN", "VDO"), 3), ("VE, V23, VR", r"$V_\mathrm{E}$, $V_\mathrm{F}$, $V_\mathrm{R}$ [mL]", "0--3, 0--2, 0--3", ("VE", "V23", "VR"), 3),
        ("V1, V0", r"$V_\mathrm{IV,out}$, $V_\mathrm{I,in}$ [mL]", "0--5, 0--3", ("V1", "V0"), 3), ("fV2, fV4", r"factors on $V_\mathrm{II}$, $V_\mathrm{IV}$", "0.1--2.5, 0.1--1.5", ("fV2", "fV4"), 3),
        ("BoG, BoM", r"factors on $Bo_\mathrm{G}$, $Bo_\mathrm{M}$", "0.2--2.5", ("BoG", "BoM"), 3), ("fII, fIV, fIV2", r"flow factors", "0.98--1.01, 0.97--1.03, 0.98--1.09", ("fII", "fIV", "fIV2"), 3),
-       ("G", r"RI response [$\mu$RIU\,L/g]", "4.3--5.0", ("G",), 3), ("c0--c3", r"column factors (model columns 1--4)", "0.92--1.08", ("c0", "c1", "c2", "c3"), 3),
+       ("G", r"RI response [$\mu$RIU\,L/g]", "4.3--5.0", ("G",), 3), (", ".join(E_PHYS), r"$\varepsilon_{\mathrm{e},k} - \bar\varepsilon_\mathrm{e}$ (columns 1--4)", r"$-$0.12--0.12$^{b}$", E_PHYS, 3),
        ("aG, aM", r"factors on $K_{\mathrm{H},i}$ (linear) or $\lambda_i$ (Langmuir)", "0.4--1.4", ("aG", "aM"), 3),
-       ("sG, sM", r"factors on $H_\mathrm{G}$, $H_\mathrm{M}$", "0.15--2.0", ("sG", "sM"), 3), ("qsat", r"factor on $q_\mathrm{s}$", "0.4--2.5", ("qsat",), 3),
+       ("sG, sM", r"factors on $H_\mathrm{G}$, $H_\mathrm{M}$", "0.10--2.0", ("sG", "sM"), 3), ("qsat", r"factor on $q_\mathrm{s}$", "0.4--2.5", ("qsat",), 3),
        ("Vt, Vm", r"$V_\mathrm{t}$, $V_\mathrm{m}$ [mL]", "0.1--1.5, 0.02--1.0", ("Vt", "Vm"), 3)]
-fmt_ = lambda src, ks, nd: ", ".join(f"{src[k]:.{nd}f}" for k in ks)
+fmt_ = lambda src, ks, nd: ", ".join(f"{src[k]:.{nd}f}".replace("-", "$-$") for k in ks)
 tab("tab_bounds.tex", [(c_, p_, b_r, ("--" if LINEAR and ks[0] in ("sG", "sM", "qsat") else fmt_(d, ks, nd)), fmt_(x5_, ks, nd)) for c_, p_, b_r, ks, nd in BND])
 put("j5-sG", x5_["sG"], 3); put("j5-sM", x5_["sM"], 3)
 m5_ = {k: np.mean([np.array(c[k]) for c in p5_], axis=0) for k in ("lam", "H", "b")}
 put("j5-lamG", m5_["lam"][0], 3); put("j5-lamM", m5_["lam"][1], 3); put("j5-HG", m5_["H"][0], 4); put("j5-HM", m5_["H"][1], 4)
 put("j5-bG", m5_["b"][0], 3); put("j5-bM", m5_["b"][1], 3); put("j5-qsabs", m5_["H"][0] / m5_["b"][0], 3)
+# the Langmuir term holds at most q_s: its share of the linear term at the feed of the simulations, and its own selectivity
+put("j5-qs-pct", 100 * (m5_["H"][0] / m5_["b"][0]) / (m5_["lam"] @ np.array([5.98, 9.03])), 1); put("j5-Hsel", m5_["H"][1] / m5_["H"][0], 2)
+assert m5_["H"][1] < m5_["H"][0] and m5_["lam"][1] > m5_["lam"][0], "SI: the Langmuir term favours galactose, the linear term mannose"
+assert float(N["free-data"]) < float(N["j5-data"]), "SI and main text: the modified Langmuir isotherm describes the data no better"
 
 # selectivity over the paper model, the near-optimal end points of the search and the estimates with other fittings
 put("sel-all-lo", min(float(N[k]) for k in ("sel0", "gi-sel-lo", "vatt-sel-lo")), 3); put("sel-all-hi", max(float(N[k]) for k in ("sel0", "gi-sel-hi", "vatt-sel-hi")), 3)
@@ -760,7 +797,8 @@ put("tmb-share-10", _sh[1], 0); put("tmb-share-lo", min(_sh), 0); put("tmb-share
 put("tmb-pgain32-10", _tv(32, "pulsed", 10) - _tv(32, "constant", 10)); put("tmb-d1632-10", _tv(32, "constant", 10) - _tv(16, "constant", 10))
 put("tmb-grid-d", max(abs(_tv(n_, p_, R_, 2) - _tv(n_, p_, R_)) for n_ in (16, 32) for p_ in ("constant", "pulsed") for R_ in (5, 10, 20)), 1)
 put("tmb-conv-d", _t["conv_dpur_max"], 2)
-assert abs(_tv(4, "constant", 10) - g("eq4-constant-10")) < .05 and abs(_tv(8, "constant", 10) - g("eq8-constant-10")) < .3, "N = 4 / 8 as in eqads"
+_eq = rj("review_eqads")["at_rec"]; _eqv = lambda c: _eq[f"{c} equal adsorbent | constant"]["10"]
+assert abs(_tv(4, "constant", 10) - _eqv("4 (1-1-1-1)")) < .05 and abs(_tv(8, "constant", 10) - _eqv("8 (2-2-2-2)")) < .3, "N = 4 / 8 as in eqads"
 _p = rj("further_pew")["at_rec"]; _pv = lambda e, p: _p[f"{e} | {p}"]["10"]
 assert abs(_pv("constant", "constant") - g("station-constant-10")) < .1 and abs(_pv("constant", "pulsed") - g("station-pulsed-10")) < .1
 EPK = {"first and last quarter": "ends", "first half": "first", "second half": "second", "middle": "middle"}
@@ -788,6 +826,48 @@ put("hu-b4-min", min(_b4)); put("hu-b4-max", max(_b4))
 put("hu-smbs4-lo", _h10["1.0 | constant"] - max(_b4)); put("hu-smbs4-hi", _h10["1.0 | constant"] - min(_b4))
 put("hu-ps4-lo", _h10["1.0 | pulsed"] - max(_b4)); put("hu-ps4-hi", _h10["1.0 | pulsed"] - min(_b4))
 assert abs(_hb[("series4_fittings", 1.25, False)] - g("batch-s4fit-10")) < .05, "batch without the variant as in review_batch"
+
+# ---------------------------------------------------------------- v1.1.0: porosity per column instead of column factors on the isotherm
+# porosity.py: the v1.0.0 sets (column factors) and their converted starts; estimate.py fit <set>: the re-estimation (SI table tab_s_poro)
+from objective import PRIOR
+from common import BASE
+_pm = rj("porosity_map"); _perm = BASE["RPERM"]                                                 # model column j carries e_i, i = RPERM[j]
+_pc = {n_: c_ for n_, c_, _ in PRIOR}; _ps = {n_: s_ for n_, _, s_ in PRIOR}
+_ep = np.empty(4)
+for j in range(4): _ep[COL_OF[j]] = EPSm + _pc[f"e{_perm[j]}"]
+for i in range(4): put(f"eps-prior-col{i + 1}", _ep[i], 3)
+put("eps-prior-sd", _ps["e0"], 2); put("eps-max", 0.12, 2)
+LAB_P = dict(paper=("Station model", "paper"), validation=("Validation estimate$^{a}$", "constlin"), vatt_0p5=(r"$V_\mathrm{in} + V_\mathrm{out}$ = 0.5~mL", "v05"),
+             vatt_2p0=(r"$V_\mathrm{in} + V_\mathrm{out}$ = 2.0~mL", "v20"), free=(r"Best end point of the search, $V_\mathrm{in}$, $V_\mathrm{out}$ free", "free"),
+             langmuir=("Modified Langmuir isotherm", "joint5"), langmuir_const=("Modified Langmuir isotherm, constant-feed data$^{a}$", "const"))
+rows_p = []; _dn = []; _dc = []; _gen = []
+for n_, (lab_, xs_) in LAB_P.items():
+    e_ = RUNS[n_]; m_ = _pm[n_]; f_ = PFIX_LIN if SETS[n_]["d"].get("sG", 1.) < 1e-6 else 0.; k_ = n_.replace("_", "")
+    put(f"por-{k_}-F1", m_["stored"] - f_, 2); put(f"por-{k_}-Fnow", m_["now"] - f_, 2); put(f"por-{k_}-F0", m_["converted"] - f_, 2); put(f"por-{k_}-F", e_["J"] - f_, 2)
+    _dn.append(m_["stored"] - m_["now"]); _dc.append(m_["converted"] - e_["J"]); _gen.append(e_["generations"])
+    _ph = rj(f"phys_{n_}")["cols"]; _e = np.empty(4); _e[list(COL_OF)] = [c["eps"] for c in _ph]
+    rows_p.append((lab_, f"{SETS[n_]['cf'][1]:.2f}", f"{m_['stored'] - f_:.2f}", f"{m_['converted'] - f_:.2f}", f"{e_['J'] - f_:.2f}",
+                   " / ".join(f"{v:.3f}" for v in _e), f"{XV[xs_]['stc']:.1f}", f"{XV[xs_]['stp']:.1f}"))
+tab("tab_s_poro.tex", rows_p)
+put("npar", len(RUNS["paper"]["bounds"]), 0)                                          # estimated parameters of the station model
+# fittings 0.5 / 1.0 / 2.0 mL and free (porosity per column): selectivity of the isotherm and the predicted unit at 10 % recovery
+_vp = dict(vatt_0p5="v05", paper="paper", vatt_2p0="v20", free="free")
+_sl = []
+for n_ in _vp:
+    _c = rj(f"phys_{n_}")["cols"][0]; _sl.append((_c["lam"][1] + _c["H"][1]) / (_c["lam"][0] + _c["H"][0]))
+put("vp-sel-lo", min(_sl), 3); put("vp-sel-hi", max(_sl), 3)
+for k_, kk_ in (("stc", "c10"), ("stp", "p10")):
+    put(f"vp-{kk_}-lo", min(XV[x_][k_] for x_ in _vp.values())); put(f"vp-{kk_}-hi", max(XV[x_][k_] for x_ in _vp.values()))
+put("por-dFinit-lo", min(_dn), 1); put("por-dFinit-hi", max(_dn), 1); put("por-dF-lo", min(_dc), 2); put("por-dF-hi", max(_dc), 2)
+put("por-gen", max(_gen), 0); put("por-nsets", len(LAB_P), 0)
+_dv = {n_: _pm[n_]["now"] - _pm[n_]["converted"] for n_ in LAB_P}                          # change of F by the conversion alone (present code)
+assert [n_ for n_, v in _dv.items() if v <= 0] == ["langmuir"], "text: the conversion alone lowers F of all estimates but the modified Langmuir one"
+put("por-dconv-n", sum(v > 0 for v in _dv.values()), 0); put("por-dconv-hi", max(_dv.values()), 2); put("por-dconv-lang", -_dv["langmuir"], 2)
+assert max(_dc) == _dc[list(LAB_P).index("langmuir_const")], "text: the refinement lowered F most for the constant-feed Langmuir estimate"
+_lc = RUNS["langmuir_const"]; put("por-lc-V0-0", _lc["start"]["x"]["V0"], 2); put("por-lc-V0", _lc["x"]["V0"], 2)
+_kv = _pm["paper"]["K_v1"]; put("refit-sel", _kv[1] / _kv[0], 3)                             # selectivity of the version 1.0.0 station model
+assert N["eps-col-order"][-1] == "4", "SI s_unit: column 4 (one of the two shortest beds) has the loosest bed and retains the most"
+assert abs(RUNS["paper"]["J"] - SETS["paper"]["J"]) < 1e-9, "paper model = its re-estimation"
 
 with open(os.path.join(OUT, "numbers.tex"), "w", encoding="utf-8", newline="\n") as f:
     f.write("% generated by code/make_numbers.py from the outputs of the package -- do not edit by hand\n")

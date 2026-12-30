@@ -1,9 +1,13 @@
 """Station model: four-column SMB with extra-column volumes (KNAUER CSEP C9116, galactose/mannose on an anion-exchange resin).
 
-Columns: equilibrium-dispersive model with a fast linear driving force (km 1000 1/s), D = u L / Bo + Di, Danckwerts inlet,
-central differences on Nx nodes, Crank-Nicolson in time (kernels.step_ldf). Isotherm per column j and sugar i:
+Columns: equilibrium-dispersive model (local equilibrium; the kernel reaches it through a fast linear driving force, km 1000 1/s),
+D = u L / Bo + Di, Danckwerts inlet, central differences on Nx nodes, Crank-Nicolson in time (kernels.step_ldf). Isotherm per
+column j and sugar i:
     q*_i = lam_ij c_i + H_ij c_i / (1 + b_Gj c_G + b_Mj c_M) + Hill term,
-    lam_ij = a_i R_j,  H_ij = s_i R_j,  b_ij = H_ij / qsat,  R_j = adsorbent volume of column j relative to the mean (2025 pulses).
+    lam_ij = a_i R_j,  H_ij = s_i R_j,  b_ij = H_ij / qsat.
+Column inequality (v1.1.0, parameter sets with e0..e3): one isotherm for all columns (R_j = 1) and an external porosity per column,
+eps_j = EPS + e_i (i = RPERM[j], sum of e_i = 0), i.e. the packing differs, the resin does not. Older sets (c0..c3, v1.0.0):
+R_j = adsorbent volume of column j relative to the mean (2025 pulses x c_i), one porosity EPS.
 In the linear paper model s_i -> 1e-9 x the base value, so only lam remains (the Hill terms of the base model are < 1e-5).
 Ring: zone I inlet = zone IV outlet (closed loop) or water (open loop); feed node before zone III; extract = zone I outlet,
 raffinate = zone III outlet. Extra-column volumes (each a line of mixed cells):
@@ -18,7 +22,9 @@ import math
 import numpy as np
 from kernels import step_ldf, _run
 
-L_COL, D_COL, EPS, DI = 305.0, 10.0, 0.376, 7e-4     # bed length [mm], diameter [mm], external porosity, molecular diffusion [mm2/s]
+L_COL, D_COL, EPS, DI = 313.0, 10.0, 0.376, 7e-4     # bed length [mm] (mean measured bed height, 309-319 mm), diameter [mm],
+                                                     # mean external porosity, molecular diffusion [mm2/s]
+L_COL_V1 = 305.0                                     # bed length of the v1.0.0 parameter sets (column factors c0..c3)
 NX = 187                                             # nodes per column
 NT = 4                                               # mixed cells of each pump line (V2, V4)
 POS0 = (3, 0, 1, 2)                                  # physical column (model index) in zones I..IV at t = 0
@@ -76,9 +82,14 @@ class Column:
         return self.c[-1].copy()
 
 
-def physical(d, base, real, Vs=None):
-    """parameter factors d (as estimated) -> physical parameters on top of the base model; Vs overrides the column volumes"""
-    p = dict(base, Vs=[v * d[f"c{i}"] for i, v in enumerate(real)] if Vs is None else list(Vs))
+def physical(d, base, real, Vs=None, eps=None):
+    """parameter factors d (as estimated) -> physical parameters on top of the base model; Vs overrides the column volumes,
+    eps the porosities of the columns (index i as e_i). Sets with e0..e3: same isotherm in all columns, porosity per column."""
+    if "e0" in d:
+        p = dict(base, Vs=[1.0] * 4 if Vs is None else list(Vs), L=L_COL)
+        p["epsk"] = [float(x) for x in eps] if eps is not None else [EPS + d[f"e{i}"] for i in range(4)]
+    else:
+        p = dict(base, Vs=[v * d[f"c{i}"] for i, v in enumerate(real)] if Vs is None else list(Vs), L=L_COL_V1)
     p["V2"] *= d.get("fV2", 1.); p["V4"] *= d.get("fV4", 1.); p["BoG"] *= d["BoG"]; p["BoM"] *= d["BoM"]
     for k in ("aG", "aM", "sG", "sM", "qsat"): p[k] *= d.get(k, 1.)
     if d.get("Bo_qref") is not None: p["Bo_qref"] = float(d["Bo_qref"])      # variant: plate height proportional to the velocity
@@ -94,7 +105,9 @@ def columns(p):
     bG, bM = HG / p["qsat"], HM / p["qsat"]
     cols = [Column(H=[HG[j], HM[j]], b=[bG[j], bM[j]], lam=[float(lamG[j]), float(lamM[j])], Bo=[p["BoG"], p["BoM"]],
                    km=[p["kmG"], p["kmM"]], gc=(p["dG"] * R[j], p["KG"], NHILL), mc=(p["dM"] * R[j], p["KM"], NHILL)) for j in range(4)]
-    for c in cols: c.qref = p.get("Bo_qref")
+    for j, c in enumerate(cols):
+        c.qref = p.get("Bo_qref"); c.L = float(p.get("L", L_COL))
+        if "epsk" in p: c.eps = float(p["epsk"][p["RPERM"][j]])
     return cols
 
 

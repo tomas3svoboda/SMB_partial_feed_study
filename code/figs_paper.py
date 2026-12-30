@@ -1,10 +1,9 @@
 """Manuscript figures (output/figures): fig_scheme (scheme), fig_feed_modes (feedmodes), fig_validation (validation),
 fig_onsite (onsite), fig_purity_recovery (pr), fig_mechanism (mech), fig_factors (factors); SI figS_factor_curves (curves), figS_pulsecheck (pulsecheck).
 The photographs of the unit are not part of the package. Data: results/ (plant.py, station.py, pulses.py, weekend.py,
-ri_gain.py) and estimates/records.json (validation estimate).   python figs_paper.py [name ...]"""
+ri_gain.py) and estimate.py samples / station.py B validation (validation estimate).   python figs_paper.py [name ...]"""
 import os, sys, json, pickle, numpy as np
 from style import plt, MM, W1, W15, W2, BLUE, RED, OLIVE, ORANGE, GREY, GAL, MAN, title, plabel, save, DD, js
-from common import REC
 from matplotlib.patches import Rectangle, Circle, FancyArrowPatch, Patch
 from matplotlib.lines import Line2D
 import ri_gain as RG
@@ -185,8 +184,8 @@ def fig_validation():
     f.legend(*a.get_legend_handles_labels(), loc="upper left", bbox_to_anchor=(.07, .998), ncol=3, fontsize=6.0, handletextpad=.3, columnspacing=1.2, labelspacing=.25)
     plabel(a, "a", x=-.3); plabel(b, "b", x=-.3)
     # (c) estimate without any partial-feed data (validation estimate, same fixed volume and feed as the paper model;
-    # estimates/records.json joint5x_constlinvf): prediction of the partial-feed samples
-    X = REC["joint5x_constlinvf"]; S_ = (X.get("best") or X["start"])["samples"]
+    # parameter set "validation", samples from estimate.py samples): prediction of the partial-feed samples
+    S_ = js("estimate_samples")["validation"]["samples"]
     PUL = ("Ext_9", "Ext_10", "Ext_12", "Ext_13", "Ext_14"); FRS = [f"F0{i}" for i in range(26, 36)]; CON = ("Ext_11", "Ext_15", "Ext_8_1", "Ext_8_5", "Ext_8_9", "Ext_8_13")
     for L_, kw, lab_ in ((CON, dict(marker="s", mfc=BLUE, mec=BLUE), "constant feed, extract"),
                          (PUL, dict(marker="o", mfc=RED, mec=RED), "partial feed, extract (predicted)"),
@@ -195,9 +194,9 @@ def fig_validation():
     c.plot([60, 85], [60, 85], color=K, lw=.6); [c.plot([60, 85], [60 + d_, 85 + d_], color=GREY, lw=.5, ls=":") for d_ in (-2, 2)]
     c.set_xlim(60, 85); c.set_ylim(60, 85); c.set_aspect("equal", adjustable="box")
     c.set_xlabel("Measured mannose purity [%]"); c.set_ylabel("Predicted mannose purity [%]")
-    st_ = X["station"]["at_rec"]; B_ = js("paper_sims_B")["rows"]
+    V_ = js("paper_sims_B_validation")["rows"]; B_ = js("paper_sims_B")["rows"]
     r1 = lambda v: round(v, 1)                         # difference of the rounded purities, as in the text (make_numbers)
-    gx, gf = r1(st_["pulsed"]["10"]) - r1(st_["constant"]["10"]), r1(at(B_, "uneven", "pulsed")) - r1(at(B_, "uneven", "constant"))
+    gx, gf = r1(at(V_, "uneven", "pulsed")) - r1(at(V_, "uneven", "constant")), r1(at(B_, "uneven", "pulsed")) - r1(at(B_, "uneven", "constant"))
     c.text(.97, .03, f"gain of partial feed\nat 10 % recovery:\n{gx:.1f} points\n(full estimate {gf:.1f})", transform=c.transAxes, ha="right", va="bottom", fontsize=6.3)
     c.legend(loc="upper left", fontsize=5.9, handletextpad=.3, labelspacing=.25)
     c.text(.5, 1.03, "Fit without partial-feed data", transform=c.transAxes, ha="center", va="bottom", fontsize=7.5, fontweight="bold")

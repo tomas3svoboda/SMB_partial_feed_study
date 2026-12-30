@@ -214,6 +214,7 @@ def history_sens():
     for k_, (w0, kw) in V.items():
         rows, keep = _build(hist, **kw); s = O.score(d, True, cf=cf, hist=rows, view=keep, st0=None if w0 is None else st[w0])
         S = _samples(d, s["out"]); res[k_] = dict(n_periods=len(rows), **cmp(S, s["J"]), **two(S, ("Ext_3", "Raf_1"), HP["j2"]))
+        res[k_]["dJ_parts"] = {n: v - _parts(base)[n] for n, v in _parts(s).items()}
         if k_ in ("T5", "all"):
             i0 = keep[16] - 32; pool_ = _pooled(s["raw"], i0, 52); P = dict(Ext4=pool_[:2], Raf2=pool_[2:4])
             res[k_]["pooled"] = two(P, ("Ext4", "Raf2"), HP["j2"])
@@ -222,6 +223,12 @@ def history_sens():
     for k_, v in res.items():
         print(k_, v if not isinstance(v, dict) else {a: (round(b, 3) if isinstance(b, float) else b) for a, b in v.items() if a not in ("dpur", "dtot_pct")})
     return res
+
+
+def _parts(s):
+    """terms of block A of the objective (15-16 Dec): RI (extract by period, raffinate by segment) and HPLC, as in objective.score"""
+    ri = np.mean([(v / (.1 if i >= 48 else .2)) ** 2 for i, v in s["ex"].items()]) + .5 * np.mean([(v / 25) ** 2 for v in s["rf"].values()])
+    return dict(ri=float(ri), hplc=float(np.mean([np.minimum(np.abs(x), 8) ** 2 for v in s["h2"].values() for x in v])))
 
 
 SNAP = [0., 2.5, 5.0, 7.5, 9.9]          # min after the switch; 9.9 = just before the next switch (t* 10.015)

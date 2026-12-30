@@ -45,7 +45,7 @@ Python 3.12 and the packages of `requirements.txt`:
 
 ```
 python -m pip install -r requirements.txt
-python run_all.py                     # about 80 min on 12 cores
+python run_all.py                     # about 90 min on 12 cores
 python run_all.py --check-estimates   # also evaluates the objective at every parameter set
 ```
 
@@ -60,11 +60,13 @@ Re-running a parameter estimation is not part of `run_all.py` (CMA-ES, about 70 
 cd code
 python estimate.py fit paper          # the station model of the paper (feed 5.98/9.03 g/L, V_in + V_out = 1.0 mL)
 python estimate.py fit validation     # the estimate without any partial-feed data
+python estimate.py collect            # estimates/parameter_sets.json from all results/estimate_<set>.json
 ```
 
-Both start from the stored start point with the stored seeds and settings and write `results/estimate_<case>.json` with the
-reached objective and the largest deviation from the stored estimate. With the versions of `requirements.txt`, both repeated
-the stored runs generation by generation and ended at the stored estimates.
+Every set (`paper`, `validation`, `vatt_0p5`, `vatt_2p0`, `free`, `langmuir`, `langmuir_const`) starts from its version
+1.0.0 estimate (`estimates/parameter_sets_v1.json`), converted by `porosity.py` to a porosity per column, with a fixed seed,
+and writes `results/estimate_<set>.json`; `collect` gathers them into `estimates/parameter_sets.json` (the parameters)
+and `estimates/estimation_runs.json` (start, bounds and length of every run, read by `make_numbers.py`).
 
 ## From the paper to the files
 
@@ -75,34 +77,37 @@ Every number of the text that comes from the model or from a computation on the 
 |---|---|---|
 | Fig. 1, scheme of the unit and feed modes | `figures/fig_scheme` | `figs_paper.py` |
 | Fig. 2, constant against partial feed | `figures/fig_feed_modes` | `figs_paper.py` (data: `plant.py`) |
-| Fig. 3, test of the model | `figures/fig_validation` | `figs_paper.py` (data: `plant.py`) |
-| Fig. 4, predictions made on site | `figures/fig_onsite` | `figs_paper.py` |
-| Fig. 5, purity against recovery, batch benchmark | `figures/fig_purity_recovery` | `figs_paper.py` (data: `station.py`) |
-| Fig. 6, mechanism | `figures/fig_mechanism` | `figs_paper.py` (data: `plant.py`, `station.py`) |
-| Fig. 7, cost of the adverse factors | `figures/fig_factors` | `figs_paper.py` (data: `station.py`) |
-| Tables 3–5 | `tables/tab_points.tex`, `tab_params.tex`, `tab_batch.tex` | `make_numbers.py` |
+| Fig. 3, test of the model | `figures/fig_validation` | `figs_paper.py` (data: `plant.py`, `estimate.py samples`) |
+| Fig. 4, purity against recovery, batch benchmark | `figures/fig_purity_recovery` | `figs_paper.py` (data: `station.py`) |
+| Fig. 5, mechanism | `figures/fig_mechanism` | `figs_paper.py` (data: `plant.py`, `station.py`) |
+| Fig. 6, cost of the adverse factors | `figures/fig_factors` | `figs_paper.py` (data: `station.py`) |
+| Table 2, parameters of the station model | `tables/tab_params.tex` | `make_numbers.py` |
+| Table 3, SMB and batch elution | `tables/tab_batch.tex` | `make_numbers.py` |
 | Graphical abstract | `figures/graphical_abstract` | `fig_graphical_abstract.py` |
 | Fig. S2, plant RI of the whole campaign | `figures/figS_longrun_all` | `fig_longrun.py` (data: `longrun.py`) |
-| Fig. S3, purity–recovery curves of the adverse factors | `figures/figS_factor_curves` | `figs_paper.py` (data: `station.py`) |
-| Fig. S4, single-column pulses | `figures/figS_pulsecheck` | `figs_paper.py` (data: `pulses.py`) |
-| Figs. S5 and S6, HPLC chromatograms, full runs | `figures/figS_hplc`, `figS_hplc_full` | `hplc.py` |
-| Tables S3–S10 | `tables/tab_samples`, `tab_s_history`, `tab_bounds`, `tab_glob`, `tab_vatt`, `tab_obj`, `tab_onsite`, `tab_factors` | `make_numbers.py` |
-| Table S11, approach to the true moving bed | numbers `tmb-*` in `numbers.tex` | `further.py`, `make_numbers.py` |
-| Table S12, response of the extract RI detector | `tables/tab_rigain.tex` | `ri_gain.py` |
-| Tables S13 and S14, fractions within the period | `tables/tab_vials_ext.tex`, `tab_vials_raf.tex` | `weekend.py` |
-| Table S15, checks of the HPLC evaluation | `tables/tab_hplc_checks.tex` | `hplc.py` |
+| Fig. S3, predictions made on site | `figures/fig_onsite` | `figs_paper.py` |
+| Fig. S4, purity–recovery curves of the adverse factors | `figures/figS_factor_curves` | `figs_paper.py` (data: `station.py`) |
+| Fig. S5, single-column pulses | `figures/figS_pulsecheck` | `figs_paper.py` (data: `pulses.py`) |
+| Figs. S6 and S7, HPLC chromatograms, full runs | `figures/figS_hplc`, `figS_hplc_full` | `hplc.py` |
+| Tables S4–S12 and S14 | `tables/tab_samples`, `tab_s_history`, `tab_bounds`, `tab_glob`, `tab_vatt`, `tab_s_poro`, `tab_obj`, `tab_points`, `tab_onsite`, `tab_factors` | `make_numbers.py` |
+| Table S15, approach to the true moving bed | numbers `tmb-*` in `numbers.tex` | `further.py`, `make_numbers.py` |
+| Table S16, response of the extract RI detector | `tables/tab_rigain.tex` | `ri_gain.py` |
+| Tables S17 and S18, fractions within the period | `tables/tab_vials_ext.tex`, `tab_vials_raf.tex` | `weekend.py` |
+| Table S19, checks of the HPLC evaluation | `tables/tab_hplc_checks.tex` | `hplc.py` |
 
-Tables 1 and 2 (simulation cases, operating phases), Tables S1 and S2 (mass balances, use of the samples) and the
-photographs of the unit (Fig. S1) are not generated; the measured values in them are those of `data/`.
+Table 1 (operating phases), Tables S1–S3 (mass balances, samples and events of the phases, use of the samples in the
+estimation), Table S13 (simulation cases) and the photographs of the unit (Fig. S1) are not generated; the measured values
+in them are those of `data/`.
 
 ## Code
 
 | Script | Does | Paper section |
 |---|---|---|
-| `kernels.py` | numba kernels: one column (equilibrium dispersive model, linear driving force), the ring of four columns | 2 |
+| `kernels.py` | numba kernels: one column (equilibrium dispersive model; local equilibrium through a fast linear driving force), the ring of four columns | 2 |
 | `model.py` | unit model: column fittings and zone-fixed volumes, switching, periods | 2 |
 | `objective.py` | plant history, curated data, objective `J` (and `J_c`, its constant-feed part) | 3 |
-| `estimate.py` | objective at the stored estimates (`check`); re-estimation (`fit`) | 3 |
+| `estimate.py` | objective at the stored estimates (`check`); re-estimation (`fit`, `collect`); HPLC samples of every set (`samples`) | 3 |
+| `porosity.py` | version 1.0.0 sets (factor per column) converted to a porosity per column | 3, SI |
 | `common.py` | paths, parameter sets, result I/O, process pool | |
 | `plant.py` | the plant history simulated: model against RI and HPLC, cyclic steady state, settling, feed outage, profiles within the period, simplifications of the history | 3, 6.1–6.3 |
 | `station.py` | the station model at cyclic steady state: feed modes, adverse factors, ideal units with 4–8 columns, batch elution, re-optimisation, scaling of flow rates and switching time, other estimates | 4, 6.4–6.7 |
@@ -137,9 +142,10 @@ configuration, HPLC injections other than those listed in `data/hplc/chromatogra
 
 ## Citation
 
-Please cite the paper (reference and DOI to follow) and this repository, archived at Zenodo: version 1.0.0, used in the
-paper, [10.5281/zenodo.25749846](https://doi.org/10.5281/zenodo.25749846); all versions
-[10.5281/zenodo.25749845](https://doi.org/10.5281/zenodo.25749845). GitHub shows the citation of the repository from
+Please cite the paper (reference and DOI to follow) and this repository, archived at Zenodo: all versions
+[10.5281/zenodo.25749845](https://doi.org/10.5281/zenodo.25749845), where each version has its own DOI. The paper uses
+version 1.1.0 (porosity per column; see `CHANGELOG.md`); version 1.0.0 is
+[10.5281/zenodo.25749846](https://doi.org/10.5281/zenodo.25749846). GitHub shows the citation of the repository from
 `CITATION.cff`.
 
 ## Licence

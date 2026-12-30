@@ -26,6 +26,9 @@ QIs = 2.335                                              # zone I (eluent + recy
 # weak prior: name, start, sd (term 0.05 ((x - start) / sd)^2)
 PRIOR = [("fII", .995, .005), ("fIV", .992, .008), ("fIV2", 1.048, .012), ("G", 5.1, .4), ("c0", .99, .02), ("c1", .99, .02), ("c2", .99, .02),
          ("c3", .99, .02), ("aG", 1., .15), ("aM", 1., .15), ("sG", 1., .3), ("sM", 1., .3), ("qsat", 1., .4)]
+# v1.1.0 (porosity per column): e_i towards the porosities that give the retention of the 2025 single-column pulses (relative to
+# their mean; e_i = (1 - EPS) K (r_i - 1) / (1 - K), K = 0.589 of the mean column at L = 313 mm), sd 0.02 (as 2 % on c_i)
+PRIOR += [("e0", .0503, .02), ("e1", -.0575, .02), ("e2", -.0578, .02), ("e3", .0651, .02)]
 SEG = [("15 Dec", range(12, 16), True), ("night", range(32, 36), False), ("opening/open", range(36, 43), False), ("new point", range(48, 57), False)]
 IE, IP = range(74, 78), range(116, 120)                  # set B: 16 Dec evening cycle, first partial-feed cycle
 RIC5 = dict(Ext_10=148, Ext_11=168, Ext_12=192, Ext_13=256, Ext_14=280, Ext_15=304)    # set C: first period of each sample cycle

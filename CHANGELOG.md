@@ -2,7 +2,8 @@
 
 ## 1.1.0 (2026-12-30)
 
-The version used in the paper.
+The version used in the paper. Archived at Zenodo:
+[10.5281/zenodo.25811574](https://doi.org/10.5281/zenodo.25811574).
 
 - Column differences: one isotherm for the four columns (the same resin) and an external porosity per column (mean 0.376
   fixed, deviations estimated) instead of a factor per column on the isotherm; bed length 313 mm (mean measured bed height)

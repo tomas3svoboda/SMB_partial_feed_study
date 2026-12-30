@@ -144,7 +144,8 @@ configuration, HPLC injections other than those listed in `data/hplc/chromatogra
 
 Please cite the paper (reference and DOI to follow) and this repository, archived at Zenodo: all versions
 [10.5281/zenodo.25749845](https://doi.org/10.5281/zenodo.25749845), where each version has its own DOI. The paper uses
-version 1.1.0 (porosity per column; see `CHANGELOG.md`); version 1.0.0 is
+version 1.1.0, [10.5281/zenodo.25811574](https://doi.org/10.5281/zenodo.25811574) (porosity per column; see
+`CHANGELOG.md`); version 1.0.0 is
 [10.5281/zenodo.25749846](https://doi.org/10.5281/zenodo.25749846). GitHub shows the citation of the repository from
 `CITATION.cff`.
 

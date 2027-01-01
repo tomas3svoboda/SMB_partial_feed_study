@@ -12,6 +12,9 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.25811574"
     description: "Zenodo, version 1.1.0"
+  - type: doi
+    value: "10.5281/zenodo.25874287"
+    description: "Zenodo, version 1.2.0 (used in the paper)"
 title: "Data and code for: Partial feed raises the extract purity of a simulated moving bed with one column per zone: low-resolution separation of galactose and mannose on an anion-exchange resin"
 abstract: >-
   Curated measurements of a simulated moving bed (SMB) campaign on a four-column laboratory unit with one column per zone

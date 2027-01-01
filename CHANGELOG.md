@@ -2,7 +2,8 @@
 
 ## 1.2.0 (2027-01-01)
 
-The version used in the paper (in place of 1.1.0).
+The version used in the paper (in place of 1.1.0). Archived at Zenodo:
+[10.5281/zenodo.25874287](https://doi.org/10.5281/zenodo.25874287).
 
 - Formulation: the volumes of the column fittings are fixed by the plumbing (V_in = 0, V_out = 1.0 mL), because the plant
   data do not separate them from the retention in the bed; the station model has 20 estimated parameters

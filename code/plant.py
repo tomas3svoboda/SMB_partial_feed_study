@@ -262,4 +262,4 @@ if __name__ == "__main__":
         d = params(); res = {}
         for prof in ("constant", "pulsed"):
             for s, a in profiles(d, prof).items(): res[f"{prof}_{s:g}"] = a
-        np.savez_compressed(os.path.join(RES, "profiles.npz"), **res, L=305.0)
+        np.savez_compressed(os.path.join(RES, "profiles.npz"), **res, L=Mo.L_COL)   # bed length of the model (was 305 by mistake)

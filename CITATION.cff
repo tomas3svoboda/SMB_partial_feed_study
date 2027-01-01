@@ -11,7 +11,7 @@ identifiers:
     description: "Zenodo, version 1.0.0"
   - type: doi
     value: "10.5281/zenodo.25811574"
-    description: "Zenodo, version 1.1.0 (used in the paper)"
+    description: "Zenodo, version 1.1.0"
 title: "Data and code for: Partial feed raises the extract purity of a simulated moving bed with one column per zone: low-resolution separation of galactose and mannose on an anion-exchange resin"
 abstract: >-
   Curated measurements of a simulated moving bed (SMB) campaign on a four-column laboratory unit with one column per zone
@@ -35,8 +35,8 @@ authors:
     given-names: Marcela
     affiliation: "University of Chemistry and Technology Prague, Department of Carbohydrates and Cereals"
 repository-code: "https://github.com/tomas3svoboda/SMB_partial_feed_study"
-version: "1.1.0"
-date-released: "2026-12-30"
+version: "1.2.0"
+date-released: "2027-01-01"
 license:
   - MIT
   - CC-BY-4.0

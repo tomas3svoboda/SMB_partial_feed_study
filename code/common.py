@@ -12,7 +12,6 @@ NW = int(os.environ.get("NW", max(1, (os.cpu_count() or 2) - 1)))       # worker
 BASE = json.load(open(os.path.join(DATA, "model", "base_params.json")))  # base model (factors of the estimates apply to it)
 REAL = [BASE["Vs"][i] for i in (2, 1, 0, 3)]                             # column volumes of the four model columns (2025 pulses)
 SETS = json.load(open(os.path.join(EST, "parameter_sets.json")))        # paper model and the alternative estimates
-REC = json.load(open(os.path.join(EST, "records.json")))                # summaries of the estimation runs
 PAPER_CF = SETS["paper"]["cf"]                                           # feed of the plant history in the paper model's fit [g/L]
 
 

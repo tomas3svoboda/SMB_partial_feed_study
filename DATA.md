@@ -55,8 +55,11 @@ concentrations in g/L, times as stated in the column name. RI signals are raw de
 ## data/earlier
 
 Experiments of 2025 on the same unit and columns: **runs_2025.csv** (operating points, feed, HPAEC extract purity [%] and
-total [g/L] of two SMB runs, part of the objective), **pulses_2025.csv** (HPAEC of the fractions of the single-column pulses;
-flow rate, time [min], Gal, Man [g/L]), **pulse_areas_2025.csv** (fitted peak areas [g/L·min]).
+total [g/L] of two SMB runs, part of the objective), **pulses_2025.csv** (HPAEC of the fractions of the single-column pulses
+P1–P5; flow rate, time [min], Gal, Man [g/L]), **pulse_areas_2025.csv** (fitted peak areas [g/L·min]) and
+**pulse_conditions_2025.csv** (per pulse: column, set and weighed flow rate [mL/min], duration of the feed pulse [min]). The
+porosity of each column is estimated from its own pulse (P3, P2, P5, P4 for columns 1–4) at the weighed flow rate; P1
+(column 3 at the higher flow rate) is the test.
 
 ## data/model
 
@@ -68,13 +71,15 @@ the parameters that the estimates replace).
 - **parameter_sets.json**: the parameter sets: `paper` (the station model of the paper), `validation` (estimated without the
   partial-feed data), `langmuir` (modified competitive Langmuir isotherm), `langmuir_const` (the same without the partial-feed
   data), `vatt_0p5`, `vatt_2p0` (other fixed volumes of the column fittings), `free` (best end point of the multi-start
-  search, volumes of the column fittings free). Each with its objective, feed, objective value `J`, and the parameters `d`:
+  formulation, volumes of the column fittings estimated). Each with its source, objective, feed, objective value `J`, the fixed
+  volumes of the column fittings `fixed` (`VDN` = V_in, `VDO` = V_out [mL]; empty when estimated), and the parameters `d`:
   factors on the base model, extra-column volumes [mL], and `e0`..`e3`, the deviations of the external porosity of the
   columns from the mean 0.376 (sum zero; model column j carries e_i with i = `RPERM[j]`; in the order of the
   physical columns 1–4 of the paper: `e2`, `e1`, `e0`, `e3`).
-- **parameter_sets_v1.json**: the same sets in version 1.0.0, with factors `c0`..`c3` per column on the isotherm and a bed
-  length of 305 mm; the starts of the estimates of `parameter_sets.json` (converted by `code/porosity.py`).
-- **estimation_runs.json**: summaries of the estimation runs of version 1.1.0 that gave `parameter_sets.json` (start, bounds,
-  stages, generations, seed, objective), written by `estimate.py collect` and read by `make_numbers.py`.
-- **records.json**: summaries of the estimation runs of version 1.0.0 that the paper reports (start, best, generations,
-  convergence, multi-start search, identifiability, profile over the volume of the fittings).
+- **protocol.json**, **protocol_const.json**: the estimation protocol of the station model and of the estimate without the
+  partial-feed data (`protocol.py collect`): settings (parameter names and bounds scaling, Sobol points and seed, number of
+  starts, steps, budgets, the criterion `DF_SAME`), the screening (best and median objective), every local run (start, start
+  and end objective, reason for the end, evaluations, minutes, end point `u` scaled to the bounds, distance from the best),
+  the best end point, and the spread of the runs at the same optimum.
+- **protocol_refine.json**: the runs of the alternative formulations (`protocol.py refine`: `vout_0p5`, `vout_2p0`, `free`,
+  `langmuir`, `langmuir_const`): start, end objective, reason for the end, evaluations, objective per iteration.

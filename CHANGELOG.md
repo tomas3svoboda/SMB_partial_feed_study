@@ -1,8 +1,43 @@
 # Changelog
 
+## 1.2.0 (2027-01-01)
+
+The version used in the paper (in place of 1.1.0).
+
+- Formulation: the volumes of the column fittings are fixed by the plumbing (V_in = 0, V_out = 1.0 mL), because the plant
+  data do not separate them from the retention in the bed; the station model has 20 estimated parameters
+  (`estimate.B_ALL`). The formulation with both fittings estimated is kept as an alternative (set `free`).
+- Estimation protocol (`code/protocol.py`, new), fixed before the runs: the objective at 256 points of a scrambled Sobol
+  sequence over the bounds, then trust-region reflective least squares on the residual vector (SciPy `least_squares`, `trf`)
+  from the 10 best points at least 0.15 apart and from the centre of the box; the same for the estimate without partial-feed
+  data (`estimates/protocol.json`, `protocol_const.json`). The alternative formulations (V_out 0.5 and 2.0 mL, fittings
+  estimated, modified Langmuir isotherm on all and on the constant-feed data) are refined by the same local method from one
+  start each (`estimates/protocol_refine.json`). `protocol.py register` writes `estimates/parameter_sets.json`.
+- Porosity prior from the 2025 pulses (`pulses.py stage1`): the porosity of each column from its own pulse at the weighed
+  flow rates (`data/earlier/pulse_conditions_2025.csv`, new), with the path between injection and fraction collector common
+  to all pulses; pulse P1 (column 3 at 2.48 mL/min; fractions and areas added to `pulses_2025.csv` and
+  `pulse_areas_2025.csv`) tests the model at a second flow rate. Moments of the pulses over the analysed fractions by a
+  continuous window average.
+- Identifiability (`code/identify.py`, new): collinearity indices of the sensitivities, changes for a rise of the objective
+  by 1, cluster-robust standard errors, and standard errors of the predicted purities, for the station model and for the
+  formulation with the fittings estimated. `protocol.py ends`: the predicted purity at every end point of the local runs
+  within a rise of the objective by 1. Both run in `run_all.py`.
+- The objective reported for the linear sets leaves out the constant prior terms of the fixed Langmuir factors (1.11).
+- New SI tables `tab_s_protocol`, `tab_s_ident`, `tab_s_alt`, `tab_s_pulses`; new main-text table `tab_fullcycle` (extract and
+  raffinate of the full-cycle samples, HPLC against the station model and the estimate without partial-feed data).
+  Removed: `tab_glob`, `tab_vatt`, `tab_s_poro` and `fig_validation` (model against measurement for every sample).
+- Removed with the estimation of version 1.1.0: `estimate.py fit` and `collect`, `porosity.py`,
+  `estimates/parameter_sets_v1.json`, `estimation_runs.json` and `records.json` (all in the history of the repository and
+  in the archived versions 1.0.0 and 1.1.0).
+- Figures: scheme (`fig_scheme`) with the flow direction on the main and the return line; Fig. 2 (`fig_feed_modes`) with one
+  encoding in all panels (colour = feed mode, black dashed = model), (c) with the measured full-cycle samples and the model at
+  cyclic steady state; mechanism (`fig_mechanism`) with constant feed left in both rows, every panel marked as model, the inlet
+  region of the zone III column at the switch marked, axial axes with the model bed length of 313 mm; purity-recovery figure
+  with the flow-rate range of the batch band in the legend.
+
 ## 1.1.0 (2026-12-30)
 
-The version used in the paper. Archived at Zenodo:
+Archived at Zenodo:
 [10.5281/zenodo.25811574](https://doi.org/10.5281/zenodo.25811574).
 
 - Column differences: one isotherm for the four columns (the same resin) and an external porosity per column (mean 0.376

@@ -1,5 +1,5 @@
 """Reproduce every model number, table and figure of the paper from the curated data (data/) and the parameter estimates
-(estimates/). About 90 min on 12 cores. Writes results/ (intermediate results) and output/ (numbers.tex, tables, figures),
+(estimates/). About 100 min on 12 cores. Writes results/ (intermediate results) and output/ (numbers.tex, tables, figures),
 then compares output/ with the checksums of the version used in the paper (output/SHA256SUMS).
 python run_all.py [--check-estimates]   (env NW: worker processes, default: number of cores - 1)"""
 import os, sys, time, hashlib, subprocess
@@ -10,15 +10,18 @@ ROOT = os.path.dirname(os.path.abspath(__file__)); CODE = os.path.join(ROOT, "co
 WARM = ("import model as Mo, pulses as P; from common import BASE, REAL, params; Mo.warm_state(BASE, REAL, n=1); "
         "P.run_pulse(P.column(params(), 1), 1.0, .1, tmax=1.)")
 STEPS = [("compile the kernels", ["-c", WARM]),
+         ("single-column pulses of 2025: porosity of each column (stage 1, checked against the prior)", ["pulses.py", "stage1"]),
          ("single-column pulses of 2025: pulse path, Bo per column", ["pulses.py", "check"]),
          ("physical constants of every parameter set", ["pulses.py", "phys"]),
          ("objective and HPLC samples of every parameter set", ["estimate.py", "samples"]),
-         ("v1.0.0 parameter sets (column factors) converted to a porosity per column", ["porosity.py"])]
+         ("estimation protocol: predictions at the end points near the best (station model)", ["protocol.py", "ends"]),
+         ("estimation protocol: predictions at the end points near the best (constant-feed data)", ["protocol.py", "ends"], dict(PROTOCOL_OBJ="Jc")),
+         ("identifiability of the station model", ["identify.py", "paper"]), ("identifiability with the fittings estimated", ["identify.py", "free"])]
 STEPS += [(f"station model: {c}", ["station.py", c]) for c in ("single", "B", "C", "C2", "E", "D", "V0", "grid", "phase", "batch", "eqads", "reopt")]
 STEPS += [(f"station model: other estimate {s}", ["station.py", "xpar", s]) for s in ("langmuir", "langmuir_const", "validation", "vatt_0p5", "vatt_2p0", "free")]
 STEPS += [("station model: validation estimate (zone II scan)", ["station.py", "B", "validation"]),
-          ("station model: best end point of the search, extra-column volumes removed", ["station.py", "V0", "free"]),
-          ("station model: best end point of the search, selectivity and plates", ["station.py", "E", "free"])]
+          ("station model: fittings estimated, extra-column volumes removed", ["station.py", "V0", "free"]),
+          ("station model: fittings estimated, selectivity and plates", ["station.py", "E", "free"])]
 STEPS += [("station model: four columns in series for every estimate", ["station.py", "xbatch"])]
 STEPS += [("station model: flow rates and switching time scaled together", ["station.py", "scale"])]
 STEPS += [("station model: local equilibrium (LDF rate constant x 10 and x 100)", ["station.py", "km"])]
@@ -37,9 +40,9 @@ def sha(f):
 
 def main():
     t0 = time.time()
-    for i, (lab, args) in enumerate(STEPS, 1):
+    for i, (lab, args, *env) in enumerate(STEPS, 1):
         t1 = time.time(); print(f"[{i}/{len(STEPS)}] {lab} ...", flush=True)
-        r = subprocess.run([PY] + args, cwd=CODE)
+        r = subprocess.run([PY] + args, cwd=CODE, env=dict(os.environ, **(env[0] if env else {})))
         if r.returncode: sys.exit(f"step failed: {' '.join(args)}")
         print(f"      {(time.time() - t1) / 60:.1f} min", flush=True)
     print(f"done in {(time.time() - t0) / 60:.0f} min")
